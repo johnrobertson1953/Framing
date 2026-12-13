@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framing Overlay: SFRO and APRO</title>
+<style>
+  :root { --bg:#14171c; --panel:#1d222a; --line:#323a46; --text:#e8ecf1; --dim:#9aa6b6; --sfro:#35d0e8; --apro:#ffa733; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin:12px 0; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+  label { display:block; font-size:13px; color:var(--dim); margin:8px 0 2px; }
+  input[type=text], input[type=number], select { width:100%; padding:7px 8px; border-radius:6px; border:1px solid var(--line); background:#0f1216; color:var(--text); font-size:15px; }
+  .row { display:flex; gap:8px; } .row > div { flex:1; }
+  button { background:#2f6fed; color:#fff; border:0; border-radius:7px; padding:8px 14px; font-size:15px; cursor:pointer; }
+  button.alt { background:#3a4350; }
+  button:hover { filter:brightness(1.12); }
+  .sfro h2 { color:var(--sfro); } .apro h2 { color:var(--apro); }
+  .note { color:var(--dim); font-size:13px; }
+  .fovline { margin-top:8px; font-size:14px; }
+  canvas { width:100%; height:auto; background:#000; border-radius:8px; display:block; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:3px 8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  textarea { width:100%; height:90px; background:#0f1216; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:13px ui-monospace,Consolas,monospace; }
+  ol { margin:6px 0 0 20px; padding:0; } li { margin:3px 0; }
+  .ok { color:#6ddf8f; } .bad { color:#ff8a80; }
+  details summary { cursor:pointer; color:var(--dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Framing Overlay: SFRO and APRO</h1>
+<div class="note">Shows both rigs' fields of view (and mosaic panels) on the sky, with the same sky angle, and lists each panel's center coordinates.</div>
+
+<div class="card">
+  <h2>How to use (4 steps)</h2>
+  <ol>
+    <li>Type a target name and click <b>Look up</b> (needs internet), or type the RA and Dec yourself. Or click one of the preset buttons.</li>
+    <li>For each rig, set how many panels <b>across</b> and <b>down</b> (1 and 1 means a single frame) and the <b>overlap</b>.</li>
+    <li>Check the angle. APRO is fixed at 109.21. SFRO starts at the same angle; untick <b>SFRO uses the same angle as APRO</b> to type a different one.</li>
+    <li>Click <b>Draw</b>. Read the panel coordinates under the picture and copy them with the <b>Copy</b> buttons.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>Target</h2>
+  <div class="row">
+    <div style="flex:2"><label for="tname">Name (for the Look up button)</label><input type="text" id="tname" value="NGC 2359"></div>
+    <div style="flex:0 0 130px; align-self:flex-end"><button id="lookup" style="width:100%">Look up</button></div>
+  </div>
+  <div class="row">
+    <div><label for="tra">RA: hours, minutes, seconds (for example 07 18 30). A single number is read as degrees.</label><input type="text" id="tra" value="07 18 30"></div>
+    <div><label for="tdec">Dec: degrees, minutes, seconds (for example -13 13 30)</label><input type="text" id="tdec" value="-13 13 30"></div>
+  </div>
+  <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
+    <button class="alt" id="pre1">Preset: NGC 2359 (test)</button>
+    <button class="alt" id="pre2">Preset: M33</button>
+    <span id="lookupmsg" class="note" style="align-self:center"></span>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card sfro">
+    <h2>SFRO (Askar 120APO, ASI2600MM Duo)</h2>
+    <div class="row">
+      <div><label>Pixels wide</label><input type="number" id="s_w" value="6248"></div>
+      <div><label>Pixels high</label><input type="number" id="s_h" value="4176"></div>
+    </div>
+    <div class="row">
+      <div><label>Pixel size (µm)</label><input type="number" step="0.01" id="s_p" value="3.76"></div>
+      <div><label>Focal length (mm), from plate solve</label><input type="number" step="0.1" id="s_f" value="668.1"></div>
+    </div>
+    <div class="row">
+      <div><label>Panels across</label><input type="number" min="1" max="12" id="s_c" value="1"></div>
+      <div><label>Panels down</label><input type="number" min="1" max="12" id="s_r" value="1"></div>
+      <div><label>Overlap (%)</label><input type="number" min="0" max="60" id="s_o" value="15"></div>
+    </div>
+    <div class="row">
+      <div><label>Shift east (arcmin)</label><input type="number" step="0.5" id="s_e" value="0"></div>
+      <div><label>Shift north (arcmin)</label><input type="number" step="0.5" id="s_n" value="0"></div>
+    </div>
+    <label><input type="checkbox" id="s_same" checked> SFRO uses the same angle as APRO</label>
+    <label for="s_a">SFRO angle (degrees)</label><input type="number" step="0.01" id="s_a" value="109.21">
+    <div class="fovline" id="s_fov"></div>
+  </div>
+
+  <div class="card apro">
+    <h2>APRO (EdgeHD 8 at f/7, ASI533MM Pro)</h2>
+    <div class="row">
+      <div><label>Pixels wide</label><input type="number" id="a_w" value="3008"></div>
+      <div><label>Pixels high</label><input type="number" id="a_h" value="3008"></div>
+    </div>
+    <div class="row">
+      <div><label>Pixel size (µm)</label><input type="number" step="0.01" id="a_p" value="3.76"></div>
+      <div><label>Focal length (mm), from plate solve</label><input type="number" step="0.1" id="a_f" value="1499"></div>
+    </div>
+    <div class="row">
+      <div><label>Panels across</label><input type="number" min="1" max="12" id="a_c" value="1"></div>
+      <div><label>Panels down</label><input type="number" min="1" max="12" id="a_r" value="1"></div>
+      <div><label>Overlap (%)</label><input type="number" min="0" max="60" id="a_o" value="15"></div>
+    </div>
+    <div class="row">
+      <div><label>Shift east (arcmin)</label><input type="number" step="0.5" id="a_e" value="0"></div>
+      <div><label>Shift north (arcmin)</label><input type="number" step="0.5" id="a_n" value="0"></div>
+    </div>
+    <label for="a_a">APRO angle (degrees), fixed by the mounting</label><input type="number" step="0.01" id="a_a" value="109.21">
+    <div class="fovline" id="a_fov"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="grid2">
+    <div>
+      <label for="conv">Angle convention</label>
+      <select id="conv">
+        <option value="1" selected>Same as NINA and your 109.21 measurement (recommended)</option>
+        <option value="-1">Opposite sign (use only if the check below fails)</option>
+      </select>
+    </div>
+    <div>
+      <label>Picture width</label>
+      <div class="row">
+        <div><input type="number" step="0.1" id="viewfov" value="2.5"></div>
+        <div style="flex:0 0 auto; align-self:center"><label style="margin:0"><input type="checkbox" id="autofov" checked> automatic (degrees)</label></div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:12px"><button id="draw">Draw</button> <span id="status" class="note"></span></div>
+  <div class="note" id="skylinks" style="margin-top:8px"></div>
+</div>
+
+<div class="card">
+  <canvas id="cv" width="1000" height="750"></canvas>
+  <div class="note" style="margin-top:6px">North is up and east is to the left, like a sky chart. <span style="color:var(--sfro)">Blue = SFRO</span>, <span style="color:var(--apro)">orange = APRO</span>. Panels are numbered left to right, top to bottom as each camera sees them.</div>
+</div>
+
+<div class="card">
+  <h2>Summary</h2>
+  <div id="summary"></div>
+</div>
+
+<div class="grid2">
+  <div class="card sfro"><h2>SFRO panel centers</h2><div id="s_tab"></div><textarea id="s_txt" readonly></textarea><div style="margin-top:6px"><button class="alt" id="s_copy">Copy SFRO list</button></div></div>
+  <div class="card apro"><h2>APRO panel centers</h2><div id="a_tab"></div><textarea id="a_txt" readonly></textarea><div style="margin-top:6px"><button class="alt" id="a_copy">Copy APRO list</button></div></div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Check the angle once (recommended before first real use)</summary>
+    <p>Click <b>Preset: NGC 2359 (test)</b> and <b>Draw</b>. Compare the sky inside the orange box with your own APRO NGC 2359 image: the same stars and the same nebula shape should appear, turned the same way. If the picture in the box is turned a different way from your image, change <b>Angle convention</b> to the opposite sign and click <b>Draw</b> again. Because the SFRO rectangle and the APRO square both look the same after a half turn (180 degrees), 109.21 and 289.21 give identical boxes.</p>
+    <p class="note">For reference: the plate solve of your APRO frame (0.518 arcsec per pixel, sky angle about 108.6 by my own calculation from the solution numbers) agrees with 109.21 within about half a degree.</p>
+  </details>
+  <details>
+    <summary>Notes and limits</summary>
+    <p>The sky picture comes from the CDS DSS2 survey and needs an internet connection. Without it the boxes are still drawn on a plain background. Panel coordinates are measured from the target center in a flat tangent plane, which is accurate to well under an arcsecond over a few degrees. Rig numbers are editable: change the focal length if you change focal ratio, and use a fresh plate solve for the real value.</p>
+  </details>
+</div>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+var D2R = Math.PI/180, R2D = 180/Math.PI;
+function $(id){ return document.getElementById(id); }
+function num(id){ return parseFloat($(id).value); }
+
+/* ---------- coordinate parsing and formatting ---------- */
+function parseTokens(s){
+  return s.replace(/[hmsdHMSD:°'"′″]/g,' ').replace(/,/g,' ').trim().split(/\s+/).filter(Boolean).map(Number);
+}
+function parseRA(s){
+  var t = parseTokens(s);
+  if (!t.length || t.some(isNaN)) return NaN;
+  if (t.length === 1) return ((t[0] % 360) + 360) % 360;
+  var h = t[0] + (t[1]||0)/60 + (t[2]||0)/3600;
+  return (h*15) % 360;
+}
+function parseDec(s){
+  var neg = /-/.test(s);
+  var t = parseTokens(s.replace(/[-+]/g,' '));
+  if (!t.length || t.some(isNaN)) return NaN;
+  var d = Math.abs(t[0]) + (t[1]||0)/60 + (t[2]||0)/3600;
+  return neg ? -d : d;
+}
+function pad(n, w){ var s = String(n); while (s.length < w) s = "0"+s; return s; }
+function fmtRA(deg){
+  var tot = ((deg/15) % 24 + 24) % 24 * 3600;
+  tot = Math.round(tot*10)/10;
+  if (tot >= 86400) tot -= 86400;
+  var h = Math.floor(tot/3600), m = Math.floor((tot-h*3600)/60), s = tot - h*3600 - m*60;
+  return pad(h,2)+" "+pad(m,2)+" "+pad(s.toFixed(1),4);
+}
+function fmtDec(deg){
+  var sign = deg < 0 ? "-" : "+";
+  var tot = Math.round(Math.abs(deg)*3600*10)/10;
+  var d = Math.floor(tot/3600), m = Math.floor((tot-d*3600)/60), s = tot - d*3600 - m*60;
+  return sign+pad(d,2)+" "+pad(m,2)+" "+pad(s.toFixed(1),4);
+}
+
+/* ---------- geometry (tangent plane; xi = east, eta = north, in degrees) ---------- */
+function rigFromDom(p){
+  var w = num(p+"_w"), h = num(p+"_h"), pix = num(p+"_p"), f = num(p+"_f");
+  var fovW = (w*pix/1000)/f*R2D, fovH = (h*pix/1000)/f*R2D;
+  return { w:w, h:h, fovW:fovW, fovH:fovH, cols:Math.max(1,Math.round(num(p+"_c"))), rows:Math.max(1,Math.round(num(p+"_r"))),
+           ov:num(p+"_o")/100, e:num(p+"_e")/60, n:num(p+"_n")/60, ang:num(p+"_a") };
+}
+function axes(angDeg, conv){
+  var th = conv*angDeg*D2R;
+  return { up:[-Math.sin(th), Math.cos(th)], right:[-Math.cos(th), -Math.sin(th)] };
+}
+function panels(rig, conv){
+  var ax = axes(rig.ang, conv), out = [];
+  var sx = rig.fovW*(1-rig.ov), sy = rig.fovH*(1-rig.ov), k = 0;
+  for (var j = rig.rows-1; j >= 0; j--){
+    for (var i = 0; i < rig.cols; i++){
+      var u = (i-(rig.cols-1)/2)*sx, v = (j-(rig.rows-1)/2)*sy;
+      var xi = rig.e + u*ax.right[0] + v*ax.up[0];
+      var et = rig.n + u*ax.right[1] + v*ax.up[1];
+      var hw = rig.fovW/2, hh = rig.fovH/2, c = [];
+      [[-1,1],[1,1],[1,-1],[-1,-1]].forEach(function(sg){
+        c.push([ xi + sg[0]*hw*ax.right[0] + sg[1]*hh*ax.up[0], et + sg[0]*hw*ax.right[1] + sg[1]*hh*ax.up[1] ]);
+      });
+      k++;
+      out.push({ idx:k, xi:xi, eta:et, corners:c });
+    }
+  }
+  return { list:out, ax:ax };
+}
+function inverseTan(ra0, dec0, xiDeg, etDeg){
+  var xi = xiDeg*D2R, et = etDeg*D2R, a0 = ra0*D2R, d0 = dec0*D2R;
+  var rho = Math.sqrt(xi*xi + et*et);
+  if (rho === 0) return [ra0, dec0];
+  var c = Math.atan(rho);
+  var dec = Math.asin(Math.cos(c)*Math.sin(d0) + et*Math.sin(c)*Math.cos(d0)/rho);
+  var ra = a0 + Math.atan2(xi*Math.sin(c), rho*Math.cos(d0)*Math.cos(c) - et*Math.sin(d0)*Math.sin(c));
+  return [((ra*R2D)%360+360)%360, dec*R2D];
+}
+function insideRig(rigPanels, rig, pt){
+  for (var q = 0; q < rigPanels.list.length; q++){
+    var p = rigPanels.list[q], dx = pt[0]-p.xi, dy = pt[1]-p.eta, ax = rigPanels.ax;
+    var u = dx*ax.right[0] + dy*ax.right[1], v = dx*ax.up[0] + dy*ax.up[1];
+    if (Math.abs(u) <= rig.fovW/2 + 1e-9 && Math.abs(v) <= rig.fovH/2 + 1e-9) return true;
+  }
+  return false;
+}
+
+/* ---------- drawing ---------- */
+var cv = $("cv"), ctx = cv.getContext("2d");
+var bg = null, bgKey = "";
+function scaleFor(viewFov){ return cv.width/viewFov; }
+function toPx(xi, et, viewFov){ var s = scaleFor(viewFov); return [cv.width/2 - xi*s, cv.height/2 - et*s]; }
+
+function niceStep(x){ var p = Math.pow(10, Math.floor(Math.log10(x))), m = x/p; return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
+
+function drawScene(state){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if (bg){ ctx.drawImage(bg, 0, 0, cv.width, cv.height); }
+  else {
+    var g = ctx.createLinearGradient(0,0,0,cv.height); g.addColorStop(0,"#0b0e13"); g.addColorStop(1,"#171c24");
+    ctx.fillStyle = g; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1;
+    var stepDeg = niceStep(state.viewFov/8), s = scaleFor(state.viewFov);
+    for (var d = -stepDeg*20; d <= stepDeg*20; d += stepDeg){
+      var x = cv.width/2 + d*s; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,cv.height); ctx.stroke();
+      var y = cv.height/2 + d*s; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cv.width,y); ctx.stroke();
+    }
+  }
+  function poly(p, color, tag){
+    ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.fillStyle = color + "22";
+    var pts = p.corners.map(function(c){ return toPx(c[0], c[1], state.viewFov); });
+    ctx.beginPath(); pts.forEach(function(q,i){ i ? ctx.lineTo(q[0],q[1]) : ctx.moveTo(q[0],q[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
+    var c = toPx(p.xi, p.eta, state.viewFov);
+    ctx.fillStyle = color; ctx.font = "bold 22px system-ui,Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.shadowColor = "#000"; ctx.shadowBlur = 5; ctx.fillText(tag+p.idx, c[0], c[1]); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.arc(c[0], c[1], 3, 0, 7); ctx.fill();
+  }
+  state.sp.list.forEach(function(p){ poly(p, "#35d0e8", "S"); });
+  state.ap.list.forEach(function(p){ poly(p, "#ffa733", "A"); });
+  // compass
+  ctx.shadowColor = "#000"; ctx.shadowBlur = 4; ctx.fillStyle = "#fff"; ctx.font = "bold 18px system-ui,Arial"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillText("N ↑   E ←", 14, 28);
+  // scale bar (1 degree or nice step)
+  var bar = niceStep(state.viewFov/6), px = bar*scaleFor(state.viewFov);
+  ctx.fillRect(14, cv.height-28, px, 4); ctx.fillText(bar + "°", 14, cv.height-36);
+  ctx.shadowBlur = 0;
+}
+
+/* ---------- main update ---------- */
+var pending = null;
+function update(){
+  var ra0 = parseRA($("tra").value), dec0 = parseDec($("tdec").value);
+  if (isNaN(ra0) || isNaN(dec0)){ $("status").textContent = "Check the RA and Dec boxes: they could not be read."; $("status").className = "bad"; return; }
+  var conv = parseInt($("conv").value, 10);
+  if ($("s_same").checked) $("s_a").value = $("a_a").value;
+  $("s_a").disabled = $("s_same").checked;
+  var s = rigFromDom("s"), a = rigFromDom("a");
+  var vals = [s.fovW, s.fovH, a.fovW, a.fovH, s.ov, a.ov, s.e, s.n, a.e, a.n, s.ang, a.ang];
+  if (vals.some(function(v){ return !isFinite(v); })){ $("status").textContent = "One of the rig boxes is empty or not a number."; $("status").className = "bad"; return; }
+  $("s_fov").textContent = "One frame: " + s.fovW.toFixed(3) + "° × " + s.fovH.toFixed(3) + "°  (" + (s.fovW*3600/s.w).toFixed(3) + " arcsec per pixel)";
+  $("a_fov").textContent = "One frame: " + a.fovW.toFixed(3) + "° × " + a.fovH.toFixed(3) + "°  (" + (a.fovW*3600/a.w).toFixed(3) + " arcsec per pixel)";
+  var sp = panels(s, conv), ap = panels(a, conv);
+
+  // view size
+  var maxX = 0, maxY = 0;
+  sp.list.concat(ap.list).forEach(function(p){ p.corners.forEach(function(c){ maxX = Math.max(maxX, Math.abs(c[0])); maxY = Math.max(maxY, Math.abs(c[1])); }); });
+  var viewFov;
+  if ($("autofov").checked){
+    viewFov = Math.max(2*maxX*1.12, 2*maxY*1.12*cv.width/cv.height, 0.1);
+    $("viewfov").value = viewFov.toFixed(2);
+  } else viewFov = parseFloat($("viewfov").value) || 2.5;
+  $("viewfov").disabled = $("autofov").checked;
+
+  // tables
+  function tableFor(pp, tag, rig){
+    var rows = pp.list.map(function(p){
+      var rd = inverseTan(ra0, dec0, p.xi, p.eta);
+      return { name: tag+p.idx, ra: fmtRA(rd[0]), dec: fmtDec(rd[1]), rad: rd[0], decd: rd[1] };
+    });
+    var h = "<table><tr><th>Panel</th><th>RA (h m s)</th><th>Dec (° ′ ″)</th><th>Angle</th></tr>";
+    rows.forEach(function(r){ h += "<tr><td>"+r.name+"</td><td>"+r.ra+"</td><td>"+r.dec+"</td><td>"+rig.ang.toFixed(2)+"</td></tr>"; });
+    h += "</table>";
+    var t = "Panel\tRA\tDec\tAngle\n" + rows.map(function(r){ return r.name+"\t"+r.ra+"\t"+r.dec+"\t"+rig.ang.toFixed(2); }).join("\n");
+    return { html:h, text:t, rows:rows };
+  }
+  var st = tableFor(sp, "S", s), at = tableFor(ap, "A", a);
+  $("s_tab").innerHTML = st.html; $("s_txt").value = st.text;
+  $("a_tab").innerHTML = at.html; $("a_txt").value = at.text;
+
+  // summary
+  function cover(r){ return { w: r.cols*r.fovW - (r.cols-1)*r.fovW*r.ov, h: r.rows*r.fovH - (r.rows-1)*r.fovH*r.ov }; }
+  var cs = cover(s), ca = cover(a), out = 0, tot = 0;
+  ap.list.forEach(function(p){ p.corners.forEach(function(c){ tot++; if (!insideRig(sp, s, c)) out++; }); });
+  var html = "<div><b style='color:var(--sfro)'>SFRO</b>: " + s.cols + " × " + s.rows + " panel(s), covers about " + cs.w.toFixed(2) + "° × " + cs.h.toFixed(2) + "° (before rotation).</div>";
+  html += "<div><b style='color:var(--apro)'>APRO</b>: " + a.cols + " × " + a.rows + " panel(s), covers about " + ca.w.toFixed(2) + "° × " + ca.h.toFixed(2) + "° (before rotation).</div>";
+  html += "<div>Pixel scale ratio SFRO : APRO = " + ((s.fovW/s.w)/(a.fovW/a.w)).toFixed(2) + " : 1. One SFRO frame covers " + ((s.fovW*s.fovH)/(a.fovW*a.fovH)).toFixed(1) + " times the sky area of one APRO frame.</div>";
+  html += out === 0 ? "<div class='ok'>The whole APRO mosaic lies inside the SFRO frame(s), so SFRO data exists everywhere APRO covers.</div>"
+                    : "<div class='bad'>" + out + " of " + tot + " APRO panel corners fall outside the SFRO frame(s): part of the APRO mosaic has no SFRO data behind it.</div>";
+  $("summary").innerHTML = html;
+
+  // background
+  var state = { viewFov:viewFov, sp:sp, ap:ap };
+  var key = ra0.toFixed(5)+"|"+dec0.toFixed(5)+"|"+viewFov.toFixed(4);
+  setLinks(ra0, dec0, viewFov);
+  if (key === bgKey){ drawScene(state); return; }
+  bgKey = key; bg = null; drawScene(state);
+  $("status").textContent = "Loading the sky picture…"; $("status").className = "note";
+  var my = (pending = {});
+  var url = "https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=" + cv.width + "&height=" + cv.height +
+            "&fov=" + viewFov.toFixed(4) + "&projection=TAN&coordsys=icrs&rotation_angle=0&ra=" + ra0.toFixed(6) + "&dec=" + dec0.toFixed(6) + "&format=jpg";
+  function load(cors){
+    var img = new Image(); if (cors) img.crossOrigin = "anonymous";
+    img.onload = function(){ if (pending !== my) return; bg = img; drawScene(state); $("status").textContent = "Sky picture: DSS2 color (CDS)."; $("status").className = "note"; };
+    img.onerror = function(){
+      if (pending !== my) return;
+      if (cors){ load(false); return; }
+      bg = null; drawScene(state); $("status").textContent = "The sky picture could not be loaded (it needs internet). The boxes are still drawn correctly."; $("status").className = "bad";
+    };
+    img.src = url;
+  }
+  load(true);
+  setTimeout(function(){
+    if (pending === my && !bg){ $("status").textContent = "No sky picture yet. If this stays, the app or browser you are using is blocking it: use the two links below the Draw button. The boxes and the coordinate lists are still correct."; $("status").className = "bad"; }
+  }, 8000);
+}
+function setLinks(ra0, dec0, viewFov){
+  var aladin = "https://aladin.cds.unistra.fr/AladinLite/?target=" + encodeURIComponent(fmtRA(ra0) + " " + fmtDec(dec0)) + "&fov=" + viewFov.toFixed(2) + "&survey=CDS%2FP%2FDSS2%2Fcolor";
+  var pic = "https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=1000&height=750&fov=" + viewFov.toFixed(4) + "&projection=TAN&coordsys=icrs&rotation_angle=0&ra=" + ra0.toFixed(6) + "&dec=" + dec0.toFixed(6) + "&format=jpg";
+  $("skylinks").innerHTML = "Sky picture links (open in Safari): <a href='" + aladin + "' target='_blank' rel='noopener' style='color:#7fb4ff'>Aladin Lite, interactive</a> &nbsp;|&nbsp; <a href='" + pic + "' target='_blank' rel='noopener' style='color:#7fb4ff'>same picture as the one behind the boxes</a>";
+}
+
+/* ---------- name lookup ---------- */
+function lookup(){
+  var name = $("tname").value.trim(); if (!name) return;
+  $("lookupmsg").textContent = "Looking up…";
+  fetch("https://cds.unistra.fr/cgi-bin/nph-sesame/-oI/A?" + encodeURIComponent(name))
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var m = t.match(/%J\s+([0-9.+-]+)\s+([0-9.+-]+)/);
+      if (!m){ $("lookupmsg").textContent = "Name not found. Type the RA and Dec instead."; return; }
+      var ra = parseFloat(m[1]), dec = parseFloat(m[2]);
+      $("tra").value = fmtRA(ra); $("tdec").value = fmtDec(dec);
+      $("lookupmsg").textContent = "Found: " + $("tra").value + "  " + $("tdec").value;
+      update();
+    })
+    .catch(function(){ $("lookupmsg").textContent = "Lookup failed (needs internet, or the service blocked it). Type the RA and Dec instead."; });
+}
+function preset(n, ra, dec){ $("tname").value = n; $("tra").value = ra; $("tdec").value = dec; $("lookupmsg").textContent = ""; update(); }
+function copyBox(id, btn){
+  var ta = $(id); ta.select(); ta.setSelectionRange(0, 99999);
+  var ok = false; try { ok = document.execCommand("copy"); } catch(e){}
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(ta.value);
+  var old = btn.textContent; btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = old; }, 1200);
+}
+
+$("draw").onclick = function(){ bgKey = ""; update(); };
+$("lookup").onclick = lookup;
+$("tname").addEventListener("keydown", function(e){ if (e.key === "Enter") lookup(); });
+$("pre1").onclick = function(){ preset("NGC 2359", "07 18 30", "-13 13 30"); };
+$("pre2").onclick = function(){ preset("M33", "01 33 51", "+30 39 37"); };
+$("s_copy").onclick = function(){ copyBox("s_txt", this); };
+$("a_copy").onclick = function(){ copyBox("a_txt", this); };
+["s_same","a_a","s_a","conv","autofov","s_c","s_r","s_o","s_e","s_n","a_c","a_r","a_o","a_e","a_n","s_w","s_h","s_p","s_f","a_w","a_h","a_p","a_f","viewfov"].forEach(function(id){
+  $(id).addEventListener("change", update);
+});
+window.__fo = { parseRA:parseRA, parseDec:parseDec, fmtRA:fmtRA, fmtDec:fmtDec, axes:axes, panels:panels, inverseTan:inverseTan, rigFromDom:rigFromDom };
+update();
+})();
+</script>
+</body>
+</html>
