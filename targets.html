@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SFRO / APRO Target Planner</title>
+<style>
+body{font:16px -apple-system,Segoe UI,Arial,sans-serif;margin:14px;color:#111;background:#fff}
+h1{font-size:21px}h2{font-size:18px;margin:22px 0 4px}
+label{display:inline-block;margin:0 16px 10px 0}
+input,select,button{font-size:16px;padding:7px}
+button{background:#1f3864;color:#fff;border:0;border-radius:6px;padding:11px 18px;margin:0 8px 8px 0}
+button:disabled{background:#999}
+.wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-size:13px;white-space:nowrap}
+td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
+th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
+.note{margin:4px 0}
+</style></head><body>
+<h1>SFRO / APRO Target Planner</h1>
+<label>First night <input type="date" id="start"></label>
+<label>Number of nights <input type="number" id="nights" value="2" min="1" max="31" style="width:70px"></label>
+<label>Lowest altitude <select id="minalt"><option>25</option><option selected>30</option></select></label>
+<label>Targets listed per night <select id="count"><option>6</option><option>8</option><option selected>10</option><option>12</option></select></label>
+<div><button id="make">Make report</button><button id="dl" disabled>Download Excel</button></div>
+<div id="out"></div>
+<script>
+"use strict";
+const TARGETS=[["NGC 7380 Wizard","SHO",341.837,58.132,25.0,20.0,null,1,1],["IC 1848 Soul","SHO",42.777,60.41,150.0,75.0,100.0,1,1],["IC 1805 Heart","SHO",38.175,61.45,150.0,140.0,null,1,0],["NGC 281 Pacman","SHO",13.105,56.565,35.0,30.0,null,1,1],["NGC 2239 Rosette","SHO",98.0,4.95,80.0,75.0,null,1,1],["NGC 7000 North America","SHO",314.696,44.33,120.0,100.0,null,1,1],["IC 1318 Butterfly","SHO",304.2,41.957,90.0,60.0,null,1,1],["IC 5146 Cocoon","LRGB+SHO",328.35,47.267,12.0,12.0,null,1,1],["IC 1396 Elephant Trunk","SHO",324.75,57.49,170.0,140.0,null,1,0],["Sh2-240 Spaghetti","SHO",85.28,28.08,200.0,180.0,null,2,1],["NGC 2359 Thor's Helmet","SHO",109.625,-13.23,15.0,12.0,null,1,1],["IC 405 Flaming Star","SHO",79.35,34.38,35.0,25.0,null,1,1],["IC 410","LRGB+SHO",80.5,33.48,40.0,30.0,null,1,0],["M 97 Owl","SHO",168.699,55.019,4.0,4.0,null,1,1],["Sh2-132 Lion","SHO",334.788,56.079,90.0,70.0,null,2,0],["Sh2-157 Lobster Claw","SHO",349.017,60.035,90.0,60.0,null,2,0],["Sh2-170","SHO",0.392,64.612,20.0,20.0,null,3,0],["NGC 7822 / Sh2-171","SHO",0.286,67.421,100.0,70.0,null,2,0],["Sh2-173","SHO",5.317,61.725,25.0,20.0,null,3,0],["Sh2-188 Shrimp","SHO",22.638,58.414,10.0,8.0,null,3,0],["Sh2-202","SHO",49.73,59.63,160.0,120.0,null,3,0],["Sh2-205","SHO",58.058,53.417,120.0,100.0,null,3,0],["Sh2-216 faint giant planetary","SHO",70.839,46.702,100.0,100.0,null,3,0],["NGC 1491 / Sh2-206","SHO",60.816,51.315,25.0,25.0,null,2,0],["Sh2-223 faint remnant","SHO",79.32,42.2,75.0,75.0,null,3,0],["Sh2-224 faint remnant","SHO",81.82,42.97,30.0,30.0,null,3,0],["Sh2-232","SHO",85.63,36.18,40.0,40.0,null,3,0],["Sh2-235","SHO",85.28,35.84,12.0,12.0,null,3,0],["Sh2-249","SHO",94.642,23.313,80.0,60.0,null,2,0],["Sh2-254 to 258 group","SHO",92.996,18.055,40.0,20.0,null,3,0],["Sh2-261 Lower's Nebula","SHO",92.183,15.675,45.0,35.0,null,2,0],["Abell 21 Medusa","SHO",112.261,13.247,12.0,10.0,null,1,0],["Sh2-284","SHO",101.367,0.297,80.0,80.0,null,2,0],["Abell 31","SHO",133.555,8.898,16.0,16.0,null,3,0],["Sh2-301","SHO",107.476,-18.498,10.0,10.0,null,2,0],["Jones-Emberson 1","SHO",119.465,53.421,7.0,7.0,null,3,0],["Abell 7","SHO",75.781,-15.606,13.0,13.0,null,3,0],["HFG 1","SHO",45.946,64.91,10.0,8.0,null,3,0],["Abell 39","SHO",246.89,27.909,3.0,3.0,null,3,0],["Abell 61","SHO",289.793,46.248,3.5,3.5,null,3,0],["Abell 72","SHO",312.509,13.558,2.5,2.5,null,3,0],["Abell 74","SHO",319.218,24.148,14.0,13.0,null,3,0],["Sh2-9","LRGB+SHO",245.297,-25.593,80.0,60.0,null,3,0],["Sh2-27 (very large)","SHO",248.987,-12.718,600.0,480.0,null,3,0],["Sh2-46","SHO",271.52,-14.15,27.0,15.0,null,3,0],["Sh2-54","SHO",274.469,-11.683,140.0,60.0,null,2,0],["Sh2-64 (W40)","LRGB+SHO",277.871,-2.09,20.0,20.0,null,3,0],["Sh2-82 Little Cocoon","LRGB+SHO",292.562,18.292,10.0,10.0,null,2,0],["Sh2-86 / NGC 6820","SHO",295.788,23.3,40.0,30.0,null,2,0],["Sh2-91 filaments","SHO",293.9,29.6,120.0,40.0,null,3,0],["Sh2-101 Tulip","SHO",299.979,35.277,20.0,15.0,null,1,0],["Sh2-104","SHO",304.471,36.823,7.0,7.0,null,3,0],["Sh2-112","SHO",308.5,45.7,15.0,15.0,null,3,0],["Sh2-115","SHO",308.659,46.84,40.0,30.0,null,3,0],["Sh2-119","SHO",319.62,43.93,160.0,100.0,null,3,0],["Sh2-126 Great Lacerta (part)","SHO",338.658,40.667,200.0,80.0,null,3,0],["Sh2-129 Flying Bat + Squid","SHO",317.95,59.95,140.0,110.0,null,2,0],["Sh2-155 Cave","LRGB+SHO",344.321,62.476,50.0,35.0,null,1,0],["NGC 6888 Crescent","SHO",303.029,38.355,20.0,12.0,null,1,0],["vdB 141 Ghost","LRGB",319.11,68.26,20.0,10.0,null,2,0],["vdB 142 Elephant Trunk in color","LRGB",324.171,57.502,30.0,20.0,null,2,0],["NGC 7023 Iris","LRGB",315.404,68.163,20.0,20.0,null,1,0],["NGC 7129","LRGB",325.733,66.103,8.0,8.0,null,2,1],["LDN 1235 Dark Shark","LRGB",333.729,73.417,90.0,60.0,null,3,0],["vdB 152 Wolf's Cave","LRGB",333.362,70.255,60.0,30.0,null,3,0],["vdB 158","LRGB",354.465,48.497,20.0,20.0,null,3,0],["vdB 14 and 15","LRGB",52.267,59.94,60.0,40.0,null,3,0],["vdB 16","LRGB",52.2,29.9,20.0,20.0,null,3,0],["vdB 31","LRGB",73.941,30.551,30.0,30.0,null,3,0],["NGC 1333","LRGB",52.23,31.37,20.0,15.0,null,2,0],["IC 359","LRGB",63.118,27.702,60.0,40.0,null,3,1],["M 45 Pleiades","LRGB",56.75,24.117,110.0,110.0,null,1,1],["IC 2118 Witch Head","LRGB",75.5,-7.9,180.0,60.0,160.0,2,0],["NGC 2170","LRGB",91.95,-6.385,30.0,20.0,null,3,0],["NGC 1788","LRGB",76.725,-3.342,8.0,6.0,null,2,0],["M 31 Andromeda","LRGB+SHO",10.685,41.269,190.0,60.0,35.0,1,1],["M 33 Triangulum","LRGB+SHO",23.462,30.66,70.0,42.0,23.0,1,0],["NGC 891","LRGB",35.637,42.348,14.0,3.0,22.0,1,0],["NGC 925","LRGB",36.82,33.579,11.0,7.0,102.0,2,0],["NGC 772","LRGB",29.832,19.008,7.0,5.0,130.0,2,0],["NGC 1055","LRGB",40.438,0.443,8.0,3.0,105.0,2,0],["NGC 247","LRGB",11.786,-20.76,21.0,7.0,174.0,2,0],["NGC 253 Sculptor","LRGB",11.888,-25.289,28.0,7.0,52.0,1,0],["NGC 1232","LRGB",47.44,-20.579,7.0,6.0,null,2,0],["IC 342 Hidden Galaxy","LRGB+Ha",56.702,68.096,22.0,21.0,null,1,0],["NGC 1560","LRGB",68.205,71.883,10.0,3.0,23.0,3,0],["NGC 2146","LRGB",94.657,78.357,6.0,3.0,56.0,3,0],["NGC 2403","LRGB",114.214,65.603,22.0,12.0,127.0,1,0],["NGC 2683","LRGB",133.172,33.422,9.0,3.0,44.0,2,0],["NGC 2903","LRGB",143.042,21.501,12.0,6.0,17.0,1,0],["IC 2574 Coddington","LRGB",157.098,68.412,13.0,5.0,50.0,3,0],["NGC 3628 / Leo Triplet","LRGB",170.071,13.589,40.0,30.0,null,1,0],["NGC 3718 and 3729","LRGB",173.146,53.068,18.0,10.0,null,3,0],["NGC 4236","LRGB",184.175,69.463,22.0,7.0,162.0,3,0],["NGC 4565","LRGB",189.087,25.987,16.0,3.0,136.0,1,0],["NGC 4631 Whale","LRGB",190.533,32.542,25.0,12.0,86.0,1,0],["NGC 4725","LRGB",192.611,25.501,11.0,8.0,35.0,2,0],["NGC 5033","LRGB",198.365,36.594,11.0,5.0,170.0,3,0],["NGC 5371","LRGB",208.917,40.462,10.0,8.0,null,3,0],["NGC 5907 Splinter","LRGB",228.974,56.329,13.0,2.0,155.0,2,0],["NGC 6503","LRGB",267.36,70.144,7.0,3.0,123.0,3,0],["NGC 6946 Fireworks","LRGB+Ha",308.718,60.154,11.0,10.0,null,1,0],["NGC 7331","LRGB",339.267,34.416,20.0,12.0,null,1,0],["NGC 7497 in dust (MBM 54)","LRGB",347.264,18.177,60.0,40.0,null,3,0],["NGC 7814","LRGB",0.812,16.145,6.0,3.0,135.0,2,0]];
+const SITES={SFRO:{lat:31.55,lon:-99.38,tz:"America/Chicago",tzn:"Central",fw:120,fh:80,title:"SFRO: Askar 120APO at 672 mm. All times Central."},
+APRO:{lat:37.83,lon:-113.70,tz:"America/Denver",tzn:"Mountain",fw:26,fh:26,title:"APRO: EdgeHD 8 at f/7, square sensor, camera angle 109.21° (289.21° after a flip). All times Mountain."}};
+const R=Math.PI/180,STEP=10;
+const sin=d=>Math.sin(d*R),cos=d=>Math.cos(d*R),norm=d=>((d%360)+360)%360;
+const jd=ms=>ms/86400000+2440587.5;
+function ecl2eq(l,b,T){const e=23.4393-0.013*T;
+ const ra=Math.atan2(sin(l)*cos(e)-Math.tan(b*R)*sin(e),cos(l))/R;
+ const dec=Math.asin(sin(b)*cos(e)+cos(b)*sin(e)*sin(l))/R;return [norm(ra),dec];}
+function sunMoon(ms){const T=(jd(ms)-2451545)/36525;
+ const M=357.529+35999.050*T,sl=280.466+36000.770*T+1.915*sin(M)+0.020*sin(2*M);
+ const L=218.316+481267.881*T,D=297.850+445267.112*T,Mm=134.963+477198.868*T,F=93.272+483202.018*T;
+ const ml=L+6.289*sin(Mm)+1.274*sin(2*D-Mm)+0.658*sin(2*D)+0.214*sin(2*Mm)-0.186*sin(M)-0.114*sin(2*F)+0.059*sin(2*D-2*Mm)+0.057*sin(2*D-M-Mm)+0.053*sin(2*D+Mm)+0.046*sin(2*D-M)-0.041*sin(M-Mm)-0.035*sin(D)-0.031*sin(M+Mm);
+ const mb=5.128*sin(F)+0.281*sin(Mm+F)+0.278*sin(Mm-F)+0.173*sin(2*D-F)+0.055*sin(2*D-Mm+F)+0.046*sin(2*D-Mm-F);
+ const elong=Math.acos(cos(mb)*cos(ml-sl))/R;
+ return {sun:ecl2eq(sl,0,T),moon:ecl2eq(ml,mb,T),illum:(1-cos(elong))/2*100};}
+const lst=(ms,lon)=>norm(280.46061837+360.98564736629*(jd(ms)-2451545)+lon);
+const altOf=(ra,dec,lat,st)=>Math.asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(st-ra))/R;
+const sepOf=(a,b)=>Math.acos(Math.max(-1,Math.min(1,sin(a[1])*sin(b[1])+cos(a[1])*cos(b[1])*cos(a[0]-b[0]))))/R;
+function precess(ra,dec,T){const m=1.2812*T,n=0.5567*T;return [norm(ra+m+n*sin(ra)*Math.tan(dec*R)),dec+n*cos(ra)];}
+function tzOffset(ms,tz){const p={};new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(ms)).forEach(x=>p[x.type]=+x.value);
+ return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-ms;}
+function zoned(y,m,d,h,tz){const g=Date.UTC(y,m-1,d,h);return g-tzOffset(g-tzOffset(g,tz),tz);}
+const clock=(ms,tz)=>new Intl.DateTimeFormat("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms));
+
+function darkTimes(site,y,m,d){const a=zoned(y,m,d,16,site.tz),out=[];
+ for(let t=a;t<a+17*3600000;t+=STEP*60000){const s=sunMoon(t).sun;
+  if(altOf(s[0],s[1],site.lat,lst(t,site.lon))<-12)out.push(t);}
+ return out;}
+function moonInfo(site,t){const s=sunMoon(t),st=lst(t,site.lon);
+ const alt=x=>{const q=sunMoon(x).moon,a=altOf(q[0],q[1],site.lat,lst(x,site.lon));return a-0.95*cos(a);};
+ return {pos:s.moon,illum:s.illum,up:alt(t)>0||alt(t+300000)>0,st};}
+
+/* mosaic panels for one camera angle. pa = NINA angle: 90 means long side north-south, 0 means long side east-west */
+function panelsAt(tg,site,pa){const[, , , ,maj,min,ta]=tg;
+ const ext=axis=>ta===null?null:Math.sqrt((maj*cos(axis-ta))**2+(min*sin(axis-ta))**2);
+ let w,h;
+ if(ta!==null){w=ext(pa+90);h=ext(pa);}
+ const n=(s,f)=>s<=f*1.02?1:Math.ceil((s-f)/(0.9*f)-1e-9)+1;
+ if(ta===null){ /* orientation unknown: allow for the long axis lying either way */
+  const a=n(maj,site.fw)*n(min,site.fh),b=n(min,site.fw)*n(maj,site.fh);
+  const worst=a>b?[n(maj,site.fw),n(min,site.fh)]:[n(min,site.fw),n(maj,site.fh)];
+  return {nx:worst[0],ny:worst[1]};}
+ return {nx:n(w,site.fw),ny:n(h,site.fh)};}
+function framing(tg,sn,site){
+ if(sn==="APRO"){const p=panelsAt(tg,site,109);return {...p,n:p.nx*p.ny,angle:null};}
+ let best=null;
+ const angles=[90];
+ if(tg[6]!==null){for(let a=0;a<180;a+=5)if(a!==90)angles.push(a);angles.sort((a,b)=>Math.abs(a-90)-Math.abs(b-90));}
+ for(const a of angles){const p=panelsAt(tg,site,a);const n=p.nx*p.ny;
+  if(!best||n<best.n)best={...p,n,angle:a};}
+ return best;}
+
+function analyse(sn,site,times,moons,minalt,used){const res=[];
+ const T=(jd(times[0])-2451545)/36525;
+ for(const tg of TARGETS){const[name,type,ra0,dec0,maj, , ,ob,shot]=tg;
+  const pos=precess(ra0,dec0,T),fr=framing(tg,sn,site);
+  const lr=type==="LRGB"||type==="LRGB+Ha";
+  let fit=1;
+  if(sn==="SFRO"){if(maj<10)fit=0.35;else if(maj<20)fit=0.65;}
+  else{if(maj<4)fit=0.55;else if(maj<8)fit=0.85;}
+  let pf=1/(1+(sn==="SFRO"?0.12:0.06)*(Math.min(fr.n,6)-1));
+  if(fr.n>6)pf*=0.4;
+  const alt=[],sep=[],score=[],dark=[];
+  times.forEach((t,i)=>{const m=moons[i],a=altOf(pos[0],pos[1],site.lat,m.st),sp=sepOf(pos,m.pos);
+   const ok=!m.up||m.illum<10||(m.illum<=50&&sp>=70);
+   alt.push(a);sep.push(sp);dark.push(ok);
+   if(a<minalt||(lr&&!ok)||(m.up&&m.illum>50&&sp<30)||(m.up&&m.illum>80&&ob===3&&sp<45)){score.push(0);return;}
+   const mq=(!m.up||m.illum<10)?1:Math.min(1,Math.max(0.1,(sp-25)/75));
+   const aq=Math.max(0,Math.min(1,(a-25)/45));
+   let sc=(3*mq+2*aq)*fit*pf*(1+0.08*(ob-1));
+   if(lr&&ok)sc*=1.35;
+   if(type==="SHO"&&ok)sc*=0.75;
+   if(used.has(name))sc*=1.15;
+   score.push(sc);});
+  const idx=score.map((v,i)=>v>0?i:-1).filter(i=>i>=0);
+  if(idx.length<9)continue;
+  const hrs=idx.length*STEP/60;
+  let flip=null,prev=null;
+  times.forEach((t,i)=>{const ha=norm(moons[i].st-pos[0]+180)-180;
+   if(prev!==null&&prev<0&&ha>=0&&ha-prev<90)flip=i;prev=ha;});
+  const total=idx.reduce((s,i)=>s+score[i],0)/idx.length*Math.min(1,hrs/5)*(flip!==null&&score[flip]>0?0.93:1);
+  res.push({tg,fr,alt,sep,score,dark,hrs,flip,total,first:idx[0],last:idx[idx.length-1]});}
+ res.sort((a,b)=>b.total-a.total);return res;}
+
+/* best 1 to 4 back-to-back slots, at least 1.5 h each */
+function planNight(res,n){const MIN=Math.min(9,n),pre=res.map(r=>{const p=[0];for(let i=0;i<n;i++)p.push(p[i]+(r.score[i]>0?r.score[i]:-6));return p;});
+ const best=[];for(let j=0;j<=n;j++)best.push([]);best[0][0]={v:0,s:[]};
+ for(let j=MIN;j<=n;j++)for(let k=1;k<=4;k++){let c=null;
+  for(let i=0;i<=j-MIN;i++){const b=best[i][k-1];if(!b)continue;
+   for(let r=0;r<res.length;r++){if(b.s.some(x=>x[0]===r))continue;
+    const f=res[r].flip;
+    if(j-i<Math.min(n,9*Math.min(res[r].fr.n,3)))continue;
+    const v=b.v+pre[r][j]-pre[r][i]-4-(f!==null&&f>i&&f<j-1?2:0);
+    if(!c||v>c.v)c={v,s:b.s.concat([[r,i,j]])};}}
+  if(c)best[j][k]=c;}
+ const all=best[n].filter(Boolean);if(!all.length)return [];
+ const win=all.reduce((a,b)=>b.v>a.v?b:a);
+ const out=[];
+ for(const[r,i,j]of win.s){let a=i,b=j-1;while(a<=b&&res[r].score[a]===0)a++;while(b>=a&&res[r].score[b]===0)b--;
+  if(b-a>=2)out.push([r,a,b]);}
+ return out;}
+
+const hms=ra=>{let s=Math.round(ra/15*3600)%86400;const p=v=>String(v).padStart(2,"0");return `${p(s/3600|0)}h ${p((s%3600)/60|0)}m ${p(s%60)}s`;};
+const dms=d=>{const s=Math.round(Math.abs(d)*3600),p=v=>String(v).padStart(2,"0");return `${d<0?"-":"+"}${p(s/3600|0)}° ${p((s%3600)/60|0)}' ${p(s%60)}"`;};
+const HEAD=["Night of","Order","Plan time","Target","Type","Filters","Usable from","to","Usable hours","Highest alt °","Closest to Moon °","Meridian (flip)","Panels (across x up)","SFRO camera angle","Nights for 20 h per panel","Shot before","RA (J2000)","Dec (J2000)"];
+const WIDTHS=[10,9,13,32,10,18,11,7,9,9,11,10,26,24,14,8,13,13];
+
+function build(startStr,nights,minalt,count){
+ const report={};
+ for(const[sn,site]of Object.entries(SITES)){const blocks=[];let used=new Set();
+  const[y,m,d]=startStr.split("-").map(Number);
+  for(let k=0;k<nights;k++){const day=new Date(Date.UTC(y,m-1,d+k,12));
+   const yy=day.getUTCFullYear(),mm=day.getUTCMonth()+1,dd=day.getUTCDate();
+   const times=darkTimes(site,yy,mm,dd),moons=times.map(t=>moonInfo(site,t));
+   const res=analyse(sn,site,times,moons,minalt,used),plan=planNight(res,times.length);
+   const planned=new Set(plan.map(p=>p[0]));
+   const rows=[],angles=new Set();
+   const row=(ri,label,slot)=>{const r=res[ri],[name,type,ra,dec, , , , ,shot]=r.tg;
+    const a=slot?slot[1]:r.first,b=slot?slot[2]:r.last;
+    let allDark=true,minsep=999;
+    for(let i=a;i<=b;i++){if(!r.dark[i])allDark=false;if(moons[i].up)minsep=Math.min(minsep,r.sep[i]);}
+    let filt="S H O";
+    if(type==="LRGB")filt="L R G B";else if(type==="LRGB+Ha")filt="L R G B + H";else if(type==="LRGB+SHO"&&allDark)filt="S H O + L R G B";
+    const f=r.fr;let panels=f.n===1?"1":`${f.nx} x ${f.ny}`;if(f.n>6)panels+=" (over 6: shoot best part)";
+    let angle="";if(sn==="SFRO"){angle=`${f.angle}°`;if(f.angle!==90){angle+=" (new flats)";if(slot)angles.add(f.angle);}}
+    rows.push({plan:!!slot,c:[`${mm}/${dd}`,label,slot?`${clock(times[a],site.tz)}-${clock(times[b]+STEP*60000,site.tz)}`:"",name,type,filt,
+     clock(times[r.first],site.tz),clock(times[r.last]+STEP*60000,site.tz),Math.round(r.hrs*10)/10,Math.round(Math.max(...r.alt.filter((v,i)=>r.score[i]>0))),
+     minsep===999?"Moon down":Math.round(minsep),r.flip===null?"none":clock(times[r.flip],site.tz),panels,angle,Math.ceil(20/r.hrs),shot?"yes":"",hms(ra),dms(dec)]});};
+   plan.forEach((p,i)=>row(p[0],`Slot ${i+1}`,p));
+   let alt=1;for(let i=0;i<res.length&&rows.length<count;i++)if(!planned.has(i))row(i,`Alt ${alt++}`,null);
+   used=new Set(plan.map(p=>res[p[0]].tg[0]));
+   const mid=moons[moons.length>>1],up=Math.round(moons.filter(x=>x.up).length/moons.length*100);
+   const when=day.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric",year:"numeric"});
+   const notes=[`Night of ${when}: Moon ${Math.round(mid.illum)}% lit, up ${up}% of the dark hours. Dark from ${clock(times[0],site.tz)} to ${clock(times[times.length-1]+STEP*60000,site.tz)}.`];
+   if(sn==="SFRO")notes.push(angles.size?`Manual flats before dusk at camera angle: ${[...angles].map(a=>a+"°").join(", ")}`:"Planned slots all use 90°: no new flats needed.");
+   blocks.push({notes,rows});}
+  report[sn]={title:site.title+" Green rows are the plan; white rows are alternates.",blocks};}
+ return report;}
+
+/* ---- Excel writer (no outside libraries) ---- */
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const colName=i=>String.fromCharCode(65+i);
+function sheetXml(sh){let n=0,out="";
+ const add=(cells,style)=>{n++;out+=`<row r="${n}">`+cells.map((v,i)=>{const ref=colName(i)+n;
+  return typeof v==="number"?`<c r="${ref}" s="${style}"><v>${v}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;}).join("")+"</row>";};
+ add([sh.title],1);
+ for(const b of sh.blocks){n++;b.notes.forEach(t=>add([t],1));add(HEAD,2);b.rows.forEach(r=>add(r.c,r.plan?3:0));}
+ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${WIDTHS.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${out}</sheetData><pageSetup orientation="landscape"/></worksheet>`;}
+const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function zip(files){const enc=new TextEncoder(),parts=[],central=[];let off=0,csize=0;
+ const rec=(n,fields)=>{const a=new Uint8Array(n),v=new DataView(a.buffer);let p=0;for(const[s,x]of fields){s===2?v.setUint16(p,x,true):v.setUint32(p,x,true);p+=s;}return a;};
+ for(const[name,text]of files){const nm=enc.encode(name),data=enc.encode(text);let c=0xffffffff;for(const b of data)c=CRC[(c^b)&255]^(c>>>8);c=(c^0xffffffff)>>>0;
+  const h=rec(30,[[4,0x04034b50],[2,20],[2,0],[2,0],[2,0],[2,33],[4,c],[4,data.length],[4,data.length],[2,nm.length],[2,0]]);
+  const e=rec(46,[[4,0x02014b50],[2,20],[2,20],[2,0],[2,0],[2,0],[2,33],[4,c],[4,data.length],[4,data.length],[2,nm.length],[2,0],[2,0],[2,0],[2,0],[4,0],[4,off]]);
+  parts.push(h,nm,data);central.push(e,nm);off+=30+nm.length+data.length;csize+=46+nm.length;}
+ const end=rec(22,[[4,0x06054b50],[2,0],[2,0],[2,files.length],[2,files.length],[4,csize],[4,off],[2,0]]);
+ const all=[...parts,...central,end],res=new Uint8Array(all.reduce((s,a)=>s+a.length,0));let p=0;for(const a of all){res.set(a,p);p+=a.length;}return res;}
+function xlsx(report){const names=Object.keys(report),X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',O="application/vnd.openxmlformats-officedocument.",REL="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+ const fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/></patternFill></fill>`;
+ const files=[["[Content_Types].xml",`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${O}spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${O}spreadsheetml.styles+xml"/>${names.map((n,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${O}spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+ ["_rels/.rels",`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+ ["xl/workbook.xml",`${X}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets>${names.map((n,i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`],
+ ["xl/_rels/workbook.xml.rels",`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((n,i)=>`<Relationship Id="rId${i+1}" Type="${REL}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${names.length+1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
+ ["xl/styles.xml",`${X}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("1F3864")}${fill("E2EFDA")}</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf xfId="0"/><xf fontId="1" xfId="0" applyFont="1"/><xf fontId="2" fillId="2" xfId="0" applyFont="1" applyFill="1"/><xf fillId="3" xfId="0" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]];
+ names.forEach((n,i)=>files.push([`xl/worksheets/sheet${i+1}.xml`,sheetXml(report[n])]));
+ return zip(files);}
+
+if(typeof document!=="undefined"){
+ const $=id=>document.getElementById(id);let last=null,name="";
+ const now=new Date(),p=v=>String(v).padStart(2,"0");
+ $("start").value=`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())}`;
+ $("make").onclick=()=>{const start=$("start").value;if(!start){alert("Pick the first night.");return;}
+  const nights=Math.max(1,Math.min(31,parseInt($("nights").value,10)||1));$("nights").value=nights;
+  $("out").textContent="Working...";$("dl").disabled=true;
+  setTimeout(()=>{try{last=build(start,nights,+$("minalt").value,+$("count").value);name=`SFRO_APRO_Targets_${start}_${nights}nights.xlsx`;
+   $("out").innerHTML=Object.values(last).map(s=>`<h2>${esc(s.title)}</h2>`+s.blocks.map(b=>b.notes.map(t=>`<p class="note"><b>${esc(t)}</b></p>`).join("")+`<div class="wrap"><table><tr>${HEAD.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${b.rows.map(r=>`<tr class="${r.plan?"plan":""}">${r.c.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div>`).join("")).join("");
+   $("dl").disabled=false;}catch(e){$("out").textContent="Something went wrong: "+e.message;}},30);};
+ $("dl").onclick=()=>{const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([xlsx(last)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  a.download=name;document.body.appendChild(a);a.click();a.remove();};
+}
+</script></body></html>
