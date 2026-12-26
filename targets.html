@@ -14,11 +14,12 @@ td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
 th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
 .note{margin:4px 0}summary{cursor:pointer;margin:6px 0;font-weight:bold}#tabs button{background:#d5d9e4;color:#111}#tabs button.on{background:#1f3864;color:#fff}
 </style></head><body>
-<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 2</small></h1>
+<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 3</small></h1>
 <label>First night <input type="date" id="start"></label>
-<label>Number of nights <input type="number" id="nights" value="2" min="1" max="31" style="width:70px"></label>
+<label>Last night <input type="date" id="end"></label>
 <label>Lowest altitude <select id="minalt"><option>25</option><option selected>30</option></select></label>
 <label>Targets listed per night <select id="count"><option>10</option><option selected>15</option><option>20</option></select></label>
+<label><input type="checkbox" id="flats"> Sky flats on (night ends at nautical dawn)</label>
 <div><button id="make">Make report</button><button id="dl" disabled>Download Excel</button></div>
 <div id="tabs" hidden><button data-s="SFRO">SFRO</button><button data-s="APRO">APRO</button></div>
 <div id="out"></div>
@@ -49,10 +50,25 @@ function tzOffset(ms,tz){const p={};new Intl.DateTimeFormat("en-US",{timeZone:tz
 function zoned(y,m,d,h,tz){const g=Date.UTC(y,m-1,d,h);return g-tzOffset(g-tzOffset(g,tz),tz);}
 const clock=(ms,tz)=>new Intl.DateTimeFormat("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms));
 
-function darkTimes(site,y,m,d){const a=zoned(y,m,d,16,site.tz),out=[];
- for(let t=a;t<a+17*3600000;t+=STEP*60000){const s=sunMoon(t).sun;
-  if(altOf(s[0],s[1],site.lat,lst(t,site.lon))<-12)out.push(t);}
- return out;}
+const MS=STEP*60000;
+const sunAlt=(site,t)=>{const s=sunMoon(t).sun;return altOf(s[0],s[1],site.lat,lst(t,site.lon));};
+const moonAlt=(site,t)=>{const q=sunMoon(t).moon,a=altOf(q[0],q[1],site.lat,lst(t,site.lon));return a-0.95*cos(a);};
+function cross(f,a,b){const s=f(a)>0;for(let i=0;i<25;i++){const m=(a+b)/2;if((f(m)>0)===s)a=m;else b=m;}return Math.round((a+b)/120000)*60000;}
+function events(f,a,b){const out=[];let prev=f(a)>0;for(let t=a+MS;;t+=MS){const u=Math.min(t,b),now=f(u)>0;if(now!==prev){out.push({t:cross(f,u-(u===b?(b-a)%MS||MS:MS),u),up:now});prev=now;}if(u>=b)break;}return out;}
+/* dusk is always nautical; dawn is astronomical, or nautical when sky flats are on */
+function nightOf(site,y,m,d,flats){const noon=zoned(y,m,d,12,site.tz);
+ const dusk=events(t=>sunAlt(site,t)+12,noon,noon+12*3600000).find(e=>!e.up).t;
+ const dawn=events(t=>sunAlt(site,t)+(flats?12:18),dusk+3600000,dusk+18*3600000).find(e=>e.up).t;
+ const n=Math.floor((dawn-dusk+MS/2)/MS),times=[];for(let i=0;i<n;i++)times.push(dusk+i*MS);
+ const f=t=>moonAlt(site,t)+0.83,day=events(f,noon,noon+86400000),ev=events(f,dusk,dawn);
+ const upStart=f(dusk)>0,upEnd=f(dawn)>0,whole=!upStart&&!ev.length;
+ const rise=ev.find(e=>e.up),sets=ev.filter(e=>!e.up),set=sets[sets.length-1];
+ const eveEnd=upStart?dusk:rise?rise.t:dawn,mornStart=upEnd?dawn:set?set.t:dusk;
+ const eve=eveEnd-dusk,morn=dawn-mornStart;
+ const ne=!whole&&eve>=3600000?Math.min(n,Math.round(eve/MS)):0;
+ const ms=!whole&&morn>=3600000?Math.max(ne,n-Math.round(morn/MS)):n;
+ const edge=i=>i<=0?dusk:i>=n?dawn:(ne&&i===ne)?eveEnd:(ms<n&&i===ms)?mornStart:times[i];
+ return {dusk,dawn,n,times,edge,ne,ms,whole,eve,morn,rise:day.find(e=>e.up),set:day.find(e=>!e.up)};}
 function moonInfo(site,t){const s=sunMoon(t),st=lst(t,site.lon);
  const alt=x=>{const q=sunMoon(x).moon,a=altOf(q[0],q[1],site.lat,lst(x,site.lon));return a-0.95*cos(a);};
  return {pos:s.moon,illum:s.illum,up:alt(t)>0||alt(t+300000)>0,st};}
@@ -100,24 +116,25 @@ function analyse(sn,site,times,moons,minalt,used){const res=[];
    if(used.has(name))sc*=1.15;
    score.push(sc);});
   const idx=score.map((v,i)=>v>0?i:-1).filter(i=>i>=0);
-  if(idx.length<9)continue;
+  if(idx.length<6)continue;
+  const raw=score.slice();
   const hrs=idx.length*STEP/60;
   if(hrs<3)for(const i of idx)score[i]*=0.5;
   let flip=null,prev=null;
   times.forEach((t,i)=>{const ha=norm(moons[i].st-pos[0]+180)-180;
    if(prev!==null&&prev<0&&ha>=0&&ha-prev<90)flip=i;prev=ha;});
   const total=idx.reduce((s,i)=>s+score[i],0)/idx.length*Math.min(1,hrs/5)*(flip!==null&&score[flip]>0?0.93:1);
-  res.push({tg,fr,alt,sep,score,dark,hrs,flip,total,first:idx[0],last:idx[idx.length-1]});}
+  res.push({tg,fr,alt,sep,score,raw,dark,hrs,flip,total,first:idx[0],last:idx[idx.length-1]});}
  res.sort((a,b)=>b.total-a.total);return res;}
 
 /* best 1 to 4 back-to-back slots, at least 1.5 h each */
-function planNight(res,n){const MIN=Math.min(9,n),pre=res.map(r=>{const p=[0];for(let i=0;i<n;i++)p.push(p[i]+(r.score[i]>0?r.score[i]:-6));return p;});
+function planNight(res,n,maxK=4,minLen=9){if(n<3||maxK<1)return [];const MIN=Math.min(minLen,n),pre=res.map(r=>{const p=[0];for(let i=0;i<n;i++)p.push(p[i]+(r.score[i]>0?r.score[i]:-6));return p;});
  const best=[];for(let j=0;j<=n;j++)best.push([]);best[0][0]={v:0,s:[]};
- for(let j=MIN;j<=n;j++)for(let k=1;k<=4;k++){let c=null;
+ for(let j=MIN;j<=n;j++)for(let k=1;k<=maxK;k++){let c=null;
   for(let i=0;i<=j-MIN;i++){const b=best[i][k-1];if(!b)continue;
    for(let r=0;r<res.length;r++){if(b.s.some(x=>x[0]===r))continue;
     const f=res[r].flip;
-    if(j-i<Math.min(n,9*Math.min(res[r].fr.n,3)))continue;
+    if(j-i<Math.min(n,MIN*Math.min(res[r].fr.n,3)))continue;
     const v=b.v+pre[r][j]-pre[r][i]-4-(f!==null&&f>i&&f<j-1?2:0);
     if(!c||v>c.v)c={v,s:b.s.concat([[r,i,j]])};}}
   if(c)best[j][k]=c;}
@@ -128,21 +145,38 @@ function planNight(res,n){const MIN=Math.min(9,n),pre=res.map(r=>{const p=[0];fo
   if(b-a>=2)out.push([r,a,b]);}
  return out;}
 
+const isBB=r=>r.tg[1]==="LRGB"||r.tg[1]==="LRGB+Ha";
+function planRange(res,from,to,maxK,minLen,key,ok){const map=[],sub=[];
+ res.forEach((r,i)=>{if(!ok(r,i))return;map.push(i);sub.push({fr:r.fr,flip:r.flip===null?null:r.flip-from,score:r[key].slice(from,to)});});
+ return planNight(sub,to-from,maxK,minLen).map(([r,a,b])=>[map[r],a+from,b+from]);}
+function planAll(res,N){const out=[],alts=[],used=new Set();
+ const wins=[];if(N.ne)wins.push([0,N.ne]);if(N.ms<N.n)wins.push([N.ms,N.n]);
+ for(const[from,to]of wins){const len=to-from,fits=(r,i)=>isBB(r)&&!used.has(i)&&(len>=18||r.fr.n===1);
+  const got=planRange(res,from,to,Math.min(len>=18?2:1,3-out.length),6,"raw",fits);
+  for(const s of got){used.add(s[0]);out.push([...s,true]);}
+  const avg=r=>r.raw.slice(from,to).reduce((a,b)=>a+b,0)/len;
+  res.map((r,i)=>[avg(r),i]).filter(([v,i])=>v>0&&fits(res[i],i)).sort((a,b)=>b[0]-a[0]).slice(0,2).forEach(([,i])=>{used.add(i);alts.push(i);});}
+ const from=N.ne,to=N.ms;
+ for(const s of planRange(res,from,to,4-out.length,9,"score",(r,i)=>!out.some(x=>x[0]===i)))out.push([...s,false]);
+ out.sort((a,b)=>a[1]-b[1]);return {plan:out,alts};}
+const span=ms=>`${Math.floor(Math.round(ms/60000)/60)} h ${Math.round(ms/60000)%60} m`;
+const SHEAD=["Night of","Moon lit %","Moonrise","Moonset","Dusk (nautical)","Dawn","Moonless after dusk","Moonless before dawn"];
 const hms=ra=>{let s=Math.round(ra/15*3600)%86400;const p=v=>String(v).padStart(2,"0");return `${p(s/3600|0)}h ${p((s%3600)/60|0)}m ${p(s%60)}s`;};
 const dms=d=>{const s=Math.round(Math.abs(d)*3600),p=v=>String(v).padStart(2,"0");return `${d<0?"-":"+"}${p(s/3600|0)}° ${p((s%3600)/60|0)}' ${p(s%60)}"`;};
 const HEAD=["Night of","Order","Plan time","Target","Type","Filters","Usable from","to","Usable hours","Highest alt °","Closest to Moon °","Meridian (flip)","Panels (across x up)","SFRO camera angle","Nights for 20 h per panel","Shot before","RA (J2000)","Dec (J2000)"];
 const OHEAD=["Night of","Order","Hours up","Target","Type","Why it is lower"];
 const WIDTHS=[10,9,13,38,12,18,14,8,15,16,21,17,28,24,27,13,14,14];
 
-function build(startStr,nights,minalt,count){
+function build(startStr,nights,minalt,count,flats){
  const report={};
- for(const[sn,site]of Object.entries(SITES)){const blocks=[];let used=new Set();
+ for(const[sn,site]of Object.entries(SITES)){const blocks=[],summary=[];let used=new Set();
   const[y,m,d]=startStr.split("-").map(Number);
   for(let k=0;k<nights;k++){const day=new Date(Date.UTC(y,m-1,d+k,12));
    const yy=day.getUTCFullYear(),mm=day.getUTCMonth()+1,dd=day.getUTCDate();
-   const times=darkTimes(site,yy,mm,dd),moons=times.map(t=>moonInfo(site,t));
-   const res=analyse(sn,site,times,moons,minalt,used),plan=planNight(res,times.length);
-   const planned=new Set(plan.map(p=>p[0]));
+   const N=nightOf(site,yy,mm,dd,flats),times=N.times,moons=times.map(t=>moonInfo(site,t));
+   moons.forEach((m,i)=>{if(i<N.ne||i>=N.ms)m.up=false;});
+   const res=analyse(sn,site,times,moons,minalt,used),{plan,alts}=planAll(res,N);
+   const planned=new Set([...plan.map(p=>p[0]),...alts]),T=t=>clock(t,site.tz);
    const rows=[],angles=new Set();
    const row=(ri,label,slot)=>{const r=res[ri],[name,type,ra,dec, , , , ,shot]=r.tg;
     const a=slot?slot[1]:r.first,b=slot?slot[2]:r.last;
@@ -152,10 +186,11 @@ function build(startStr,nights,minalt,count){
     if(type==="LRGB")filt="L R G B";else if(type==="LRGB+Ha")filt="L R G B + H";else if(type==="LRGB+SHO"&&allDark)filt="S H O + L R G B";
     const f=r.fr;let panels=f.n===1?"1":`${f.nx} x ${f.ny}`;if(f.n>6)panels+=" (over 6: shoot best part)";
     let angle="";if(sn==="SFRO"){angle=`${f.angle}°`;if(f.angle!==90){angle+=" (new flats)";if(slot)angles.add(f.angle);}}
-    rows.push({plan:!!slot,c:[`${mm}/${dd}`,label,slot?`${clock(times[a],site.tz)}-${clock(times[b]+STEP*60000,site.tz)}`:"",name,type,filt,
-     clock(times[r.first],site.tz),clock(times[r.last]+STEP*60000,site.tz),Math.round(r.hrs*10)/10,Math.round(Math.max(...r.alt.filter((v,i)=>r.score[i]>0))),
+    rows.push({plan:!!slot,c:[`${mm}/${dd}`,label,slot?`${T(N.edge(a))}-${T(N.edge(b+1))}`:"",name,type,filt,
+     T(N.edge(r.first)),T(N.edge(r.last+1)),Math.round(r.hrs*10)/10,Math.round(Math.max(...r.alt.filter((v,i)=>r.score[i]>0))),
      minsep===999?"Moon down":Math.round(minsep),r.flip===null?"none":clock(times[r.flip],site.tz),panels,angle,Math.ceil(20/r.hrs),shot?"yes":"",hms(ra),dms(dec)]});};
-   plan.forEach((p,i)=>row(p[0],`Slot ${i+1}`,p));
+   plan.forEach((p,i)=>row(p[0],p[3]?`Slot ${i+1} moonless`:`Slot ${i+1}`,p));
+   alts.forEach(i=>row(i,"LRGB alt",null));
    let alt=1;for(let i=0;i<res.length&&rows.length<count;i++)if(!planned.has(i))row(i,`Alt ${alt++}`,null);
    used=new Set(plan.map(p=>res[p[0]].tg[0]));
    const listed=new Set(rows.map(r=>r.c[3])),others=[];
@@ -179,12 +214,16 @@ function build(startStr,nights,minalt,count){
      if(!why.length)why.push("Others scored higher tonight");}
     others.push({rank:r?res.indexOf(r):999,c:[`${mm}/${dd}`,"Other",`${Math.round(h*10)/10} h`,name,type,why.slice(0,2).join("; ")]});}
    others.sort((a,b)=>a.rank-b.rank);
-   const mid=moons[moons.length>>1],up=Math.round(moons.filter(x=>x.up).length/moons.length*100);
+   const mid=moons[moons.length>>1];
    const when=day.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric",year:"numeric"});
-   const notes=[`Night of ${when}: Moon ${Math.round(mid.illum)}% lit, up ${up}% of the dark hours. Dark from ${clock(times[0],site.tz)} to ${clock(times[times.length-1]+STEP*60000,site.tz)}.`];
+   const notes=[`Night of ${when}: Moon ${Math.round(mid.illum)}% lit. Imaging from ${T(N.dusk)} (nautical dusk) to ${T(N.dawn)} (${flats?"nautical dawn, sky flats on":"astronomical dawn"}).`];
+   const dur=N.dawn-N.dusk;
+   summary.push([`${mm}/${dd}`,Math.round(mid.illum),N.rise?T(N.rise.t):"none",N.set?T(N.set.t):"none",T(N.dusk),T(N.dawn),
+    N.whole?"All night":N.eve>0?span(N.eve):"none",N.whole?"All night":N.morn>0?span(Math.min(N.morn,dur)):"none"]);
+   if((N.ne&&!plan.some(p=>p[3]&&p[1]<N.ne))||(N.ms<N.n&&!plan.some(p=>p[3]&&p[1]>=N.ms)))notes.push("A moonless window had no suitable broadband target at this lowest altitude.");
    if(sn==="SFRO")notes.push(angles.size?`Manual flats before dusk at camera angle: ${[...angles].map(a=>a+"°").join(", ")}`:"Planned slots all use 90°: no new flats needed.");
    blocks.push({notes,rows,others});}
-  report[sn]={title:site.title+" Green rows are the plan; white rows are alternates.",blocks};}
+  report[sn]={title:site.title+" Green rows are the plan; white rows are alternates.",blocks,summary};}
  return report;}
 
 /* ---- Excel writer (no outside libraries) ---- */
@@ -193,7 +232,7 @@ const colName=i=>String.fromCharCode(65+i);
 function sheetXml(sh){let n=0,out="";const merges=[];
  const add=(cells,style)=>{n++;out+=`<row r="${n}">`+cells.map((v,i)=>{const ref=colName(i)+n;
   return typeof v==="number"?`<c r="${ref}" s="${style}"><v>${v}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;}).join("")+"</row>";};
- add([sh.title],1);
+ add([sh.title],1);n++;add(["Moon summary"],1);add(SHEAD,2);sh.summary.forEach(r=>add(r,0));
  for(const b of sh.blocks){n++;b.notes.forEach(t=>add([t],1));add(HEAD,2);b.rows.forEach(r=>add(r.c,r.plan?3:0));
   if(b.others.length){add(["Other targets, not in the list above"],1);const wide=(c,st)=>{add(c.concat(["","","","",""]),st);merges.push(`F${n}:K${n}`);};wide(OHEAD,2);b.others.forEach(r=>wide(r.c,0));}}
  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${WIDTHS.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${out}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:""}<pageSetup orientation="landscape"/></worksheet>`;}
@@ -218,18 +257,20 @@ function xlsx(report){const names=Object.keys(report),X='<?xml version="1.0" enc
 
 if(typeof document!=="undefined"){
  const $=id=>document.getElementById(id);let last=null,name="";
- const now=new Date(),p=v=>String(v).padStart(2,"0");
- $("start").value=`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())}`;
+ const now=new Date(),p=v=>String(v).padStart(2,"0"),iso=d=>`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+ $("start").value=iso(now);$("end").value=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,12));
  let tab="SFRO";
  const show=s=>{tab=s;document.querySelectorAll("#out section").forEach(x=>x.hidden=x.dataset.s!==s);
   document.querySelectorAll("#tabs button").forEach(x=>x.className=x.dataset.s===s?"on":"");};
  document.querySelectorAll("#tabs button").forEach(x=>x.onclick=()=>show(x.dataset.s));
- $("make").onclick=()=>{const start=$("start").value;if(!start){alert("Pick the first night.");return;}
-  const nights=Math.max(1,Math.min(31,parseInt($("nights").value,10)||1));$("nights").value=nights;
+ $("make").onclick=()=>{const start=$("start").value,end=$("end").value;if(!start||!end){alert("Pick the first and last night.");return;}
+  const nights=Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
+  if(nights<1){alert("The last night is before the first night.");return;}
+  if(nights>92){alert("Pick 92 nights or fewer.");return;}
   $("out").textContent="Working...";$("dl").disabled=true;
-  setTimeout(()=>{try{last=build(start,nights,+$("minalt").value,+$("count").value);name=`SFRO_APRO_Targets_${start}_${nights}nights.xlsx`;
+  setTimeout(()=>{try{last=build(start,nights,+$("minalt").value,+$("count").value,$("flats").checked);name=`SFRO_APRO_Targets_${start}_to_${end}.xlsx`;
    const table=(head,rows)=>`<div class="wrap"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${rows.map(r=>`<tr class="${r.plan?"plan":""}">${r.c.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div>`;
-   $("out").innerHTML=Object.entries(last).map(([k,s])=>`<section data-s="${k}"><h2>${esc(s.title)}</h2>`+s.blocks.map(b=>b.notes.map(t=>`<p class="note"><b>${esc(t)}</b></p>`).join("")+table(HEAD,b.rows)+(b.others.length?`<details><summary>Other targets (${b.others.length}) and why they are lower</summary>${table(OHEAD,b.others)}</details>`:"")).join("")+"</section>").join("");
+   $("out").innerHTML=Object.entries(last).map(([k,s])=>`<section data-s="${k}"><h2>${esc(s.title)}</h2><h3>Moon summary</h3>`+table(SHEAD,s.summary.map(c=>({c})))+s.blocks.map(b=>b.notes.map(t=>`<p class="note"><b>${esc(t)}</b></p>`).join("")+table(HEAD,b.rows)+(b.others.length?`<details><summary>Other targets (${b.others.length}) and why they are lower</summary>${table(OHEAD,b.others)}</details>`:"")).join("")+"</section>").join("");
    $("tabs").hidden=false;show(tab);
    $("dl").disabled=false;}catch(e){$("out").textContent="Something went wrong: "+e.message;}},30);};
  $("dl").onclick=()=>{const a=document.createElement("a");
