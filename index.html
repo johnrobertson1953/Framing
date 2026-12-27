@@ -442,12 +442,18 @@ function ninaCoords(c, ra, dec){
   c.DecDegrees = (c.NegativeDec ? -1 : 1) * Math.floor(d/360000); c.DecMinutes = Math.floor(d/6000) % 60; c.DecSeconds = (d % 6000)/100;
   if (c.DecDegrees === 0) c.DecDegrees = 0;
 }
-function ninaTarget(name, ra, dec, angle){
+function ninaTarget(name, ra, dec, angle, site){
   var o = JSON.parse(NINA_TARGET);
   o.Name = name; o.Target.TargetName = name; o.Target.PositionAngle = angle;
   ninaCoords(o.Target.InputCoordinates, ra, dec);
   o.Items.$values.forEach(function(it){
-    if (it.$type.indexOf("CenterAndRotate") >= 0){ it.PositionAngle = angle; ninaCoords(it.Coordinates, ra, dec); }
+    if (it.$type.indexOf("CenterAndRotate") >= 0){
+      ninaCoords(it.Coordinates, ra, dec);
+      if (site === "APRO"){ /* no rotator: plain Center, as in the APRO template */
+        it.$type = "NINA.Sequencer.SequenceItem.Platesolving.Center, NINA.Sequencer"; delete it.PositionAngle;
+      } else it.PositionAngle = angle;
+    }
+    if (site === "APRO" && it.Text) it.Text = it.Text.replace("bring it to the specified rotation, ", "");
   });
   return JSON.stringify(o, null, 2);
 }
@@ -466,7 +472,7 @@ function downloadTargets(site){
   var d = LAST[site], base = site + " " + d.name.replace(/[\\\/:*?"<>|]/g, "-");
   var files = d.rows.map(function(r, i){
     var panel = d.rows.length > 1 ? " P" + (i+1) : "";
-    return [base + panel + ".json", ninaTarget(d.name + panel, r.rad, r.decd, Math.round(d.ang*100)/100)];
+    return [base + panel + ".json", ninaTarget(d.name + panel, r.rad, r.decd, Math.round(d.ang*100)/100, site)];
   });
   var one = files.length === 1;
   var blob = one ? new Blob([files[0][1]], {type:"application/json"}) : new Blob([zip(files)], {type:"application/zip"});
