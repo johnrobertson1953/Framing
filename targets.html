@@ -14,18 +14,19 @@ td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
 th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
 .note{margin:4px 0}a.frame{display:inline-block;border:1px solid #1f3864;border-radius:5px;padding:2px 8px;margin-left:6px;color:#1f3864;text-decoration:none}summary{cursor:pointer;margin:6px 0;font-weight:bold}#tabs button{background:#d5d9e4;color:#111}#tabs button.on{background:#1f3864;color:#fff}
 </style></head><body>
-<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 4</small></h1>
+<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 6</small></h1>
 <label>First night <input type="date" id="start"></label>
 <label>Last night <input type="date" id="end"></label>
 <label>Lowest altitude <select id="minalt"><option>25</option><option selected>30</option></select></label>
 <label>Targets listed per night <select id="count"><option>10</option><option selected>15</option><option>20</option></select></label>
 <label><input type="checkbox" id="flats"> Sky flats on (night ends at nautical dawn)</label>
+<label><input type="checkbox" id="fill"> Fill empty hours with less ideal framing (marked &quot;filler&quot;)</label>
 <div><button id="make">Make report</button><button id="dl" disabled>Download Excel</button></div>
 <div id="tabs" hidden><button data-s="SFRO">SFRO</button><button data-s="APRO">APRO</button></div>
 <div id="out"></div>
 <script>
 "use strict";
-const TARGETS=[["NGC 7380 Wizard","SHO",341.837,58.132,25.0,20.0,null,1,1],["IC 1848 Soul","SHO",42.777,60.41,150.0,75.0,100.0,1,1],["IC 1805 Heart","SHO",38.175,61.45,150.0,140.0,null,1,0],["NGC 281 Pacman","SHO",13.105,56.565,35.0,30.0,null,1,1],["NGC 2239 Rosette","SHO",98.0,4.95,80.0,75.0,null,1,1],["NGC 7000 North America","SHO",314.696,44.33,120.0,100.0,null,1,1],["IC 1318 Butterfly","SHO",304.2,41.957,90.0,60.0,null,1,1],["IC 5146 Cocoon","LRGB+SHO",328.35,47.267,12.0,12.0,null,1,1],["IC 1396 Elephant Trunk","SHO",324.75,57.49,170.0,140.0,null,1,0],["Sh2-240 Spaghetti","SHO",85.28,28.08,200.0,180.0,null,2,1],["NGC 2359 Thor's Helmet","SHO",109.625,-13.23,15.0,12.0,null,1,1],["IC 405 Flaming Star","SHO",79.35,34.38,35.0,25.0,null,1,1],["IC 410","LRGB+SHO",80.5,33.48,40.0,30.0,null,1,0],["M 97 Owl","SHO",168.699,55.019,4.0,4.0,null,1,1],["Sh2-132 Lion","SHO",334.788,56.079,90.0,70.0,null,2,0],["Sh2-157 Lobster Claw","SHO",349.017,60.035,90.0,60.0,null,2,0],["Sh2-170","SHO",0.392,64.612,20.0,20.0,null,3,0],["NGC 7822 / Sh2-171","SHO",0.286,67.421,100.0,70.0,null,2,0],["Sh2-173","SHO",5.317,61.725,25.0,20.0,null,3,0],["Sh2-188 Shrimp","SHO",22.638,58.414,10.0,8.0,null,3,0],["Sh2-202","SHO",49.73,59.63,160.0,120.0,null,3,0],["Sh2-205","SHO",58.058,53.417,120.0,100.0,null,3,0],["Sh2-216 faint giant planetary","SHO",70.839,46.702,100.0,100.0,null,3,0],["NGC 1491 / Sh2-206","SHO",60.816,51.315,25.0,25.0,null,2,0],["Sh2-223 faint remnant","SHO",79.32,42.2,75.0,75.0,null,3,0],["Sh2-224 faint remnant","SHO",81.82,42.97,30.0,30.0,null,3,0],["Sh2-232","SHO",85.63,36.18,40.0,40.0,null,3,0],["Sh2-235","SHO",85.28,35.84,12.0,12.0,null,3,0],["Sh2-249","SHO",94.642,23.313,80.0,60.0,null,2,0],["Sh2-254 to 258 group","SHO",92.996,18.055,40.0,20.0,null,3,0],["Sh2-261 Lower's Nebula","SHO",92.183,15.675,45.0,35.0,null,2,0],["Abell 21 Medusa","SHO",112.261,13.247,12.0,10.0,null,1,0],["Sh2-284","SHO",101.367,0.297,80.0,80.0,null,2,0],["Abell 31","SHO",133.555,8.898,16.0,16.0,null,3,0],["Sh2-301","SHO",107.476,-18.498,10.0,10.0,null,2,0],["Jones-Emberson 1","SHO",119.465,53.421,7.0,7.0,null,3,0],["Abell 7","SHO",75.781,-15.606,13.0,13.0,null,3,0],["HFG 1","SHO",45.946,64.91,10.0,8.0,null,3,0],["Abell 39","SHO",246.89,27.909,3.0,3.0,null,3,0],["Abell 61","SHO",289.793,46.248,3.5,3.5,null,3,0],["Abell 72","SHO",312.509,13.558,2.5,2.5,null,3,0],["Abell 74","SHO",319.218,24.148,14.0,13.0,null,3,0],["Sh2-9","LRGB+SHO",245.297,-25.593,80.0,60.0,null,3,0],["Sh2-27 (very large)","SHO",248.987,-12.718,600.0,480.0,null,3,0],["Sh2-46","SHO",271.52,-14.15,27.0,15.0,null,3,0],["Sh2-54","SHO",274.469,-11.683,140.0,60.0,null,2,0],["Sh2-64 (W40)","LRGB+SHO",277.871,-2.09,20.0,20.0,null,3,0],["Sh2-82 Little Cocoon","LRGB+SHO",292.562,18.292,10.0,10.0,null,2,0],["Sh2-86 / NGC 6820","SHO",295.788,23.3,40.0,30.0,null,2,0],["Sh2-91 filaments","SHO",293.9,29.6,120.0,40.0,null,3,0],["Sh2-101 Tulip","SHO",299.979,35.277,20.0,15.0,null,1,0],["Sh2-104","SHO",304.471,36.823,7.0,7.0,null,3,0],["Sh2-112","SHO",308.5,45.7,15.0,15.0,null,3,0],["Sh2-115","SHO",308.659,46.84,40.0,30.0,null,3,0],["Sh2-119","SHO",319.62,43.93,160.0,100.0,null,3,0],["Sh2-126 Great Lacerta (part)","SHO",338.658,40.667,200.0,80.0,null,3,0],["Sh2-129 Flying Bat + Squid","SHO",317.95,59.95,140.0,110.0,null,2,0],["Sh2-155 Cave","LRGB+SHO",344.321,62.476,50.0,35.0,null,1,0],["NGC 6888 Crescent","SHO",303.029,38.355,20.0,12.0,null,1,0],["vdB 141 Ghost","LRGB",319.11,68.26,20.0,10.0,null,2,0],["vdB 142 Elephant Trunk in color","LRGB",324.171,57.502,30.0,20.0,null,2,0],["NGC 7023 Iris","LRGB",315.404,68.163,20.0,20.0,null,1,0],["NGC 7129","LRGB",325.733,66.103,8.0,8.0,null,2,1],["LDN 1235 Dark Shark","LRGB",333.729,73.417,90.0,60.0,null,3,0],["vdB 152 Wolf's Cave","LRGB",333.362,70.255,60.0,30.0,null,3,0],["vdB 158","LRGB",354.465,48.497,20.0,20.0,null,3,0],["vdB 14 and 15","LRGB",52.267,59.94,60.0,40.0,null,3,0],["vdB 16","LRGB",52.2,29.9,20.0,20.0,null,3,0],["vdB 31","LRGB",73.941,30.551,30.0,30.0,null,3,0],["NGC 1333","LRGB",52.23,31.37,20.0,15.0,null,2,0],["IC 359","LRGB",63.118,27.702,60.0,40.0,null,3,1],["M 45 Pleiades","LRGB",56.75,24.117,110.0,110.0,null,1,1],["IC 2118 Witch Head","LRGB",75.5,-7.9,180.0,60.0,160.0,2,0],["NGC 2170","LRGB",91.95,-6.385,30.0,20.0,null,3,0],["NGC 1788","LRGB",76.725,-3.342,8.0,6.0,null,2,0],["M 31 Andromeda","LRGB+Ha",10.685,41.269,190.0,60.0,35.0,1,1],["M 33 Triangulum","LRGB+Ha",23.462,30.66,70.0,42.0,23.0,1,0],["NGC 891","LRGB",35.637,42.348,14.0,3.0,22.0,1,0],["NGC 925","LRGB",36.82,33.579,11.0,7.0,102.0,2,0],["NGC 772","LRGB",29.832,19.008,7.0,5.0,130.0,2,0],["NGC 1055","LRGB",40.438,0.443,8.0,3.0,105.0,2,0],["NGC 247","LRGB",11.786,-20.76,21.0,7.0,174.0,2,0],["NGC 253 Sculptor","LRGB",11.888,-25.289,28.0,7.0,52.0,1,0],["NGC 1232","LRGB",47.44,-20.579,7.0,6.0,null,2,0],["IC 342 Hidden Galaxy","LRGB+Ha",56.702,68.096,22.0,21.0,null,1,0],["NGC 1560","LRGB",68.205,71.883,10.0,3.0,23.0,3,0],["NGC 2146","LRGB",94.657,78.357,6.0,3.0,56.0,3,0],["NGC 2403","LRGB",114.214,65.603,22.0,12.0,127.0,1,0],["NGC 2683","LRGB",133.172,33.422,9.0,3.0,44.0,2,0],["NGC 2903","LRGB",143.042,21.501,12.0,6.0,17.0,1,0],["IC 2574 Coddington","LRGB",157.098,68.412,13.0,5.0,50.0,3,0],["NGC 3628 / Leo Triplet","LRGB",170.071,13.589,40.0,30.0,null,1,0],["NGC 3718 and 3729","LRGB",173.146,53.068,18.0,10.0,null,3,0],["NGC 4236","LRGB",184.175,69.463,22.0,7.0,162.0,3,0],["NGC 4565","LRGB",189.087,25.987,16.0,3.0,136.0,1,0],["NGC 4631 Whale","LRGB",190.533,32.542,25.0,12.0,86.0,1,0],["NGC 4725","LRGB",192.611,25.501,11.0,8.0,35.0,2,0],["NGC 5033","LRGB",198.365,36.594,11.0,5.0,170.0,3,0],["NGC 5371","LRGB",208.917,40.462,10.0,8.0,null,3,0],["NGC 5907 Splinter","LRGB",228.974,56.329,13.0,2.0,155.0,2,0],["NGC 6503","LRGB",267.36,70.144,7.0,3.0,123.0,3,0],["NGC 6946 Fireworks","LRGB+Ha",308.718,60.154,11.0,10.0,null,1,0],["NGC 7331","LRGB",339.267,34.416,20.0,12.0,null,1,0],["NGC 7497 in dust (MBM 54)","LRGB",347.264,18.177,60.0,40.0,null,3,0],["NGC 7814","LRGB",0.812,16.145,6.0,3.0,135.0,2,0],["IC 63 Ghost of Cassiopeia","SHO",14.756,60.888,10.0,8.0,null,2,0],["IC 5070 Pelican","SHO",312.75,44.37,60.0,50.0,null,1,0],["M 27 Dumbbell","SHO",299.902,22.721,8.0,6.0,null,1,0]];
+const TARGETS=[["NGC 7380 Wizard","SHO",341.837,58.132,25.0,20.0,null,1,1],["IC 1848 Soul","SHO",42.777,60.41,150.0,75.0,100.0,1,1],["IC 1805 Heart","SHO",38.175,61.45,150.0,140.0,null,1,0],["NGC 281 Pacman","SHO",13.105,56.565,35.0,30.0,null,1,1],["NGC 2239 Rosette","SHO",98.0,4.95,80.0,75.0,null,1,1],["NGC 7000 North America","SHO",314.696,44.33,120.0,100.0,null,1,1],["IC 1318 Butterfly","SHO",304.2,41.957,90.0,60.0,null,1,1],["IC 5146 Cocoon","LRGB+SHO",328.35,47.267,12.0,12.0,null,1,1],["IC 1396 Elephant Trunk","SHO",324.75,57.49,170.0,140.0,null,1,0],["Sh2-240 Spaghetti","SHO",85.28,28.08,200.0,180.0,null,2,1],["NGC 2359 Thor's Helmet","SHO",109.625,-13.23,15.0,12.0,null,1,1],["IC 405 Flaming Star","SHO",79.35,34.38,35.0,25.0,null,1,1],["IC 410","LRGB+SHO",80.5,33.48,40.0,30.0,null,1,0],["M 97 Owl","SHO",168.699,55.019,4.0,4.0,null,1,1],["Sh2-132 Lion","SHO",334.788,56.079,90.0,70.0,null,2,0],["Sh2-157 Lobster Claw","SHO",349.017,60.035,90.0,60.0,null,2,0],["Sh2-170","SHO",0.392,64.612,20.0,20.0,null,3,0],["NGC 7822 / Sh2-171","SHO",0.286,67.421,100.0,70.0,null,2,0],["Sh2-173","SHO",5.317,61.725,25.0,20.0,null,3,0],["Sh2-188 Shrimp","SHO",22.638,58.414,10.0,8.0,null,3,0],["Sh2-202","SHO",49.73,59.63,160.0,120.0,null,3,0],["Sh2-205","SHO",58.058,53.417,120.0,100.0,null,3,0],["Sh2-216 faint giant planetary","SHO",70.839,46.702,100.0,100.0,null,3,0],["NGC 1491 / Sh2-206","SHO",60.816,51.315,25.0,25.0,null,2,0],["Sh2-223 faint remnant","SHO",79.32,42.2,75.0,75.0,null,3,0],["Sh2-224 faint remnant","SHO",81.82,42.97,30.0,30.0,null,3,0],["Sh2-232","SHO",85.63,36.18,40.0,40.0,null,3,0],["Sh2-235","SHO",85.28,35.84,12.0,12.0,null,3,0],["Sh2-249","SHO",94.642,23.313,80.0,60.0,null,2,0],["Sh2-254 to 258 group","SHO",92.996,18.055,40.0,20.0,null,3,0],["Sh2-261 Lower's Nebula","SHO",92.183,15.675,45.0,35.0,null,2,0],["Abell 21 Medusa","SHO",112.261,13.247,12.0,10.0,null,1,0],["Sh2-284","SHO",101.367,0.297,80.0,80.0,null,2,0],["Abell 31","SHO",133.555,8.898,16.0,16.0,null,3,0],["Sh2-301","SHO",107.476,-18.498,10.0,10.0,null,2,0],["Jones-Emberson 1","SHO",119.465,53.421,7.0,7.0,null,3,0],["Abell 7","SHO",75.781,-15.606,13.0,13.0,null,3,0],["HFG 1","SHO",45.946,64.91,10.0,8.0,null,3,0],["Abell 39","SHO",246.89,27.909,3.0,3.0,null,3,0],["Abell 61","SHO",289.793,46.248,3.5,3.5,null,3,0],["Abell 72","SHO",312.509,13.558,2.5,2.5,null,3,0],["Abell 74","SHO",319.218,24.148,14.0,13.0,null,3,0],["Sh2-9","LRGB+SHO",245.297,-25.593,80.0,60.0,null,3,0],["Sh2-27 (very large)","SHO",248.987,-12.718,600.0,480.0,null,3,0],["Sh2-46","SHO",271.52,-14.15,27.0,15.0,null,3,0],["Sh2-54","SHO",274.469,-11.683,140.0,60.0,null,2,0],["Sh2-64 (W40)","LRGB+SHO",277.871,-2.09,20.0,20.0,null,3,0],["Sh2-82 Little Cocoon","LRGB+SHO",292.562,18.292,10.0,10.0,null,2,0],["Sh2-86 / NGC 6820","SHO",295.788,23.3,40.0,30.0,null,2,0],["Sh2-91 filaments","SHO",293.9,29.6,120.0,40.0,null,3,0],["Sh2-101 Tulip","SHO",299.979,35.277,20.0,15.0,null,1,0],["Sh2-104","SHO",304.471,36.823,7.0,7.0,null,3,0],["Sh2-112","SHO",308.5,45.7,15.0,15.0,null,3,0],["Sh2-115","SHO",308.659,46.84,40.0,30.0,null,3,0],["Sh2-119","SHO",319.62,43.93,160.0,100.0,null,3,0],["Sh2-126 Great Lacerta (part)","SHO",338.658,40.667,200.0,80.0,null,3,0],["Sh2-129 Flying Bat + Squid","SHO",317.95,59.95,140.0,110.0,null,2,0],["Sh2-155 Cave","LRGB+SHO",344.321,62.476,50.0,35.0,null,1,0],["NGC 6888 Crescent","SHO",303.029,38.355,20.0,12.0,null,1,0],["vdB 141 Ghost","LRGB",319.11,68.26,20.0,10.0,null,2,0],["vdB 142 Elephant Trunk in color","LRGB",324.171,57.502,30.0,20.0,null,2,0],["NGC 7023 Iris","LRGB",315.404,68.163,20.0,20.0,null,1,0],["NGC 7129","LRGB",325.733,66.103,8.0,8.0,null,2,1],["LDN 1235 Dark Shark","LRGB",333.729,73.417,90.0,60.0,null,3,0],["vdB 152 Wolf's Cave","LRGB",333.362,70.255,60.0,30.0,null,3,0],["vdB 158","LRGB",354.465,48.497,20.0,20.0,null,3,0],["vdB 14 and 15","LRGB",52.267,59.94,60.0,40.0,null,3,0],["vdB 16","LRGB",52.2,29.9,20.0,20.0,null,3,0],["vdB 31","LRGB",73.941,30.551,30.0,30.0,null,3,0],["NGC 1333","LRGB",52.23,31.37,20.0,15.0,null,2,0],["IC 359","LRGB",63.118,27.702,60.0,40.0,null,3,1],["M 45 Pleiades","LRGB",56.75,24.117,110.0,110.0,null,1,1],["IC 2118 Witch Head","LRGB",75.5,-7.9,180.0,60.0,160.0,2,0],["NGC 2170","LRGB",91.95,-6.385,30.0,20.0,null,3,0],["NGC 1788","LRGB",76.725,-3.342,8.0,6.0,null,2,0],["M 31 Andromeda","LRGB+Ha",10.685,41.269,190.0,60.0,35.0,1,1],["M 33 Triangulum","LRGB+Ha",23.462,30.66,70.0,42.0,23.0,1,0],["NGC 891","LRGB",35.637,42.348,14.0,3.0,22.0,1,0],["NGC 925","LRGB",36.82,33.579,11.0,7.0,102.0,2,0],["NGC 772","LRGB",29.832,19.008,7.0,5.0,130.0,2,0],["NGC 1055","LRGB",40.438,0.443,8.0,3.0,105.0,2,0],["NGC 247","LRGB",11.786,-20.76,21.0,7.0,174.0,2,0],["NGC 253 Sculptor","LRGB",11.888,-25.289,28.0,7.0,52.0,1,0],["NGC 1232","LRGB",47.44,-20.579,7.0,6.0,null,2,0],["IC 342 Hidden Galaxy","LRGB+Ha",56.702,68.096,22.0,21.0,null,1,0],["NGC 1560","LRGB",68.205,71.883,10.0,3.0,23.0,3,0],["NGC 2146","LRGB",94.657,78.357,6.0,3.0,56.0,3,0],["NGC 2403","LRGB",114.214,65.603,22.0,12.0,127.0,1,0],["NGC 2683","LRGB",133.172,33.422,9.0,3.0,44.0,2,0],["NGC 2903","LRGB",143.042,21.501,12.0,6.0,17.0,1,0],["IC 2574 Coddington","LRGB",157.098,68.412,13.0,5.0,50.0,3,0],["NGC 3628 / Leo Triplet","LRGB",170.071,13.589,40.0,30.0,null,1,0],["NGC 3718 and 3729","LRGB",173.146,53.068,18.0,10.0,null,3,0],["NGC 4236","LRGB",184.175,69.463,22.0,7.0,162.0,3,0],["NGC 4565","LRGB",189.087,25.987,16.0,3.0,136.0,1,0],["NGC 4631 Whale","LRGB",190.533,32.542,25.0,12.0,86.0,1,0],["NGC 4725","LRGB",192.611,25.501,11.0,8.0,35.0,2,0],["NGC 5033","LRGB",198.365,36.594,11.0,5.0,170.0,3,0],["NGC 5371","LRGB",208.917,40.462,10.0,8.0,null,3,0],["NGC 5907 Splinter","LRGB",228.974,56.329,13.0,2.0,155.0,2,0],["NGC 6503","LRGB",267.36,70.144,7.0,3.0,123.0,3,0],["NGC 6946 Fireworks","LRGB+Ha",308.718,60.154,11.0,10.0,null,1,0],["NGC 7331","LRGB",339.267,34.416,20.0,12.0,null,1,0],["NGC 7497 in dust (MBM 54)","LRGB",347.264,18.177,60.0,40.0,null,3,0],["NGC 7814","LRGB",0.812,16.145,6.0,3.0,135.0,2,0],["IC 63 Ghost of Cassiopeia","SHO",14.756,60.888,10.0,8.0,null,2,0],["IC 5070 Pelican","SHO",312.75,44.37,60.0,50.0,null,1,0],["M 27 Dumbbell","SHO",299.902,22.721,8.0,6.0,null,1,0],["NGC 2264 Cone and Christmas Tree","SHO",100.242,9.895,60.0,40.0,null,1,0],["IC 443 Jellyfish","SHO",94.511,22.66,50.0,40.0,null,1,0],["NGC 2174 Monkey Head","SHO",92.43,20.5,40.0,30.0,null,1,0],["IC 434 Horsehead and Flame","LRGB+Ha",85.25,-2.2,90.0,60.0,null,1,0],["M 42 Orion","LRGB+SHO",83.822,-5.391,85.0,60.0,null,1,0],["Sh2-308 Dolphin Head","SHO",103.554,-23.928,40.0,35.0,null,2,0],["IC 2177 Seagull","SHO",106.1,-10.6,100.0,40.0,null,2,0],["NGC 6960 Western Veil","SHO",311.408,30.708,70.0,30.0,null,1,0],["NGC 6992 Eastern Veil","SHO",314.079,31.743,60.0,30.0,null,1,0],["M 8 Lagoon","SHO",270.904,-24.378,90.0,40.0,null,1,0],["M 16 Eagle","SHO",274.7,-13.807,35.0,28.0,null,1,0],["IC 4592 Blue Horsehead","LRGB",243.0,-19.45,80.0,50.0,null,2,0],["IC 4604 Rho Ophiuchi","LRGB",246.5,-23.4,60.0,40.0,null,1,0],["M 81 and M 82","LRGB",148.93,69.37,45.0,30.0,null,1,0],["Markarian's Chain","LRGB",187.0,13.1,90.0,40.0,null,1,0],["M 101 and companions","LRGB",210.802,54.349,40.0,30.0,null,1,0],["LDN 1251","LRGB",339.02,75.27,60.0,30.0,null,3,0],["LDN 1622 Boogeyman","LRGB+Ha",88.617,1.803,45.0,35.0,null,3,0],["Barnard 150 Seahorse","LRGB",312.77,60.18,60.0,20.0,null,3,0],["IC 1287","LRGB",278.0,-10.8,45.0,40.0,null,3,0],["IC 348 and Barnard 3 dust","LRGB",56.142,32.163,60.0,40.0,null,2,0]];
 const SITES={SFRO:{lat:31.55,lon:-99.38,tz:"America/Chicago",tzn:"Central",fw:120,fh:80,title:"SFRO: Askar 120APO at 672 mm. All times Central."},
 APRO:{lat:37.83,lon:-113.70,tz:"America/Denver",tzn:"Mountain",fw:26,fh:26,title:"APRO: EdgeHD 8 at f/7, square sensor, camera angle 109.21° (289.21° after a flip). All times Mountain."}};
 const R=Math.PI/180,STEP=10;
@@ -93,10 +94,16 @@ function framing(tg,sn,site){
   if(!best||n<best.n)best={...p,n,angle:a};}
  return best;}
 
+const SKIP={SFRO:[],APRO:["vdB 158"]}; /* targets never offered at a site */
+/* only well framed single-frame targets are offered: long side in arcminutes */
+const SIZE={SFRO:[30,100],APRO:[8,23]};
+const misframed=(tg,sn,fr)=>tg[4]<SIZE[sn][0]?"Too small to frame well here":(tg[4]>SIZE[sn][1]||fr.n>1)?"Too big for one frame here":"";
 function analyse(sn,site,times,moons,minalt,used){const res=[];
  const T=(jd(times[0])-2451545)/36525;
  for(const tg of TARGETS){const[name,type,ra0,dec0,maj, , ,ob,shot]=tg;
+  if(SKIP[sn].includes(name))continue;
   const pos=precess(ra0,dec0,T),fr=framing(tg,sn,site);
+  const mis=misframed(tg,sn,fr);
   const lr=type==="LRGB"||type==="LRGB+Ha";
   let fit=1;
   if(sn==="SFRO"){if(maj<10)fit=0.35;else if(maj<20)fit=0.65;}
@@ -124,7 +131,7 @@ function analyse(sn,site,times,moons,minalt,used){const res=[];
   times.forEach((t,i)=>{const ha=norm(moons[i].st-pos[0]+180)-180;
    if(prev!==null&&prev<0&&ha>=0&&ha-prev<90)flip=i;prev=ha;});
   const total=idx.reduce((s,i)=>s+score[i],0)/idx.length*Math.min(1,hrs/5)*(flip!==null&&score[flip]>0?0.93:1);
-  res.push({tg,fr,alt,sep,score,raw,dark,hrs,flip,total,first:idx[0],last:idx[idx.length-1]});}
+  res.push({mis,tg,fr,alt,sep,score,raw,dark,hrs,flip,total,first:idx[0],last:idx[idx.length-1]});}
  res.sort((a,b)=>b.total-a.total);return res;}
 
 /* best 1 to 4 back-to-back slots, at least 1.5 h each */
@@ -169,7 +176,9 @@ const HEAD=["Night of","Order","Plan time","Target","Type","Filters","Usable fro
 const OHEAD=["Night of","Order","Hours up","Target","Type","Why it is lower"];
 const WIDTHS=[10,9,13,38,12,18,14,8,15,16,21,17,28,24,27,13,14,14];
 
-function build(startStr,nights,minalt,count,flats){
+/* stretches of 60 minutes or more with nothing planned */
+function gaps(plan,n){const out=[];let at=0;for(const[,a,b]of plan.concat([[0,n,n]])){if(a-at>=6)out.push([at,a]);at=Math.max(at,b+1);}return out;}
+function build(startStr,nights,minalt,count,flats,fill){
  const report={};
  for(const[sn,site]of Object.entries(SITES)){const blocks=[],summary=[];let used=new Set();
   const[y,m,d]=startStr.split("-").map(Number);
@@ -177,10 +186,14 @@ function build(startStr,nights,minalt,count,flats){
    const yy=day.getUTCFullYear(),mm=day.getUTCMonth()+1,dd=day.getUTCDate();
    const N=nightOf(site,yy,mm,dd,flats),times=N.times,moons=times.map(t=>moonInfo(site,t));
    moons.forEach((m,i)=>{if(i<N.ne||i>=N.ms)m.up=false;});
-   const res=analyse(sn,site,times,moons,minalt,used),{plan,alts}=planAll(res,N);
+   const every=analyse(sn,site,times,moons,minalt,used),res=every.filter(r=>!r.mis),all=res.concat(every.filter(r=>r.mis));
+   const{plan,alts}=planAll(res,N);
+   if(fill)for(const[from,to]of gaps(plan,N.n)){
+    for(const s of planRange(all,from,to,4-plan.length,6,"score",(r,i)=>!plan.some(x=>x[0]===i)&&!alts.includes(i)))plan.push([...s,false,true]);
+    plan.sort((a,b)=>a[1]-b[1]);}
    const planned=new Set([...plan.map(p=>p[0]),...alts]),T=t=>clock(t,site.tz);
    const rows=[],angles=new Set();
-   const row=(ri,label,slot)=>{const r=res[ri],[name,type,ra,dec, , , , ,shot]=r.tg;
+   const row=(ri,label,slot)=>{const r=all[ri],[name,type,ra,dec, , , , ,shot]=r.tg;
     const a=slot?slot[1]:r.first,b=slot?slot[2]:r.last;
     let allDark=true,minsep=999;
     for(let i=a;i<=b;i++){if(!r.dark[i])allDark=false;if(moons[i].up)minsep=Math.min(minsep,r.sep[i]);}
@@ -191,13 +204,13 @@ function build(startStr,nights,minalt,count,flats){
     rows.push({plan:!!slot,link:frameQuery(r.tg,sn,f),c:[`${mm}/${dd}`,label,slot?`${T(N.edge(a))}-${T(N.edge(b+1))}`:"",name,type,filt,
      T(N.edge(r.first)),T(N.edge(r.last+1)),Math.round(r.hrs*10)/10,Math.round(Math.max(...r.alt.filter((v,i)=>r.score[i]>0))),
      minsep===999?"Moon down":Math.round(minsep),r.flip===null?"none":clock(times[r.flip],site.tz),panels,angle,Math.ceil(20/r.hrs),shot?"yes":"",hms(ra),dms(dec)]});};
-   plan.forEach((p,i)=>row(p[0],p[3]?`Slot ${i+1} moonless`:`Slot ${i+1}`,p));
+   plan.forEach((p,i)=>row(p[0],p[4]&&all[p[0]].mis?`Slot ${i+1} filler`:p[3]?`Slot ${i+1} moonless`:`Slot ${i+1}`,p));
    alts.forEach(i=>row(i,"LRGB alt",null));
    let alt=1;for(let i=0;i<res.length&&rows.length<count;i++)if(!planned.has(i))row(i,`Alt ${alt++}`,null);
-   used=new Set(plan.map(p=>res[p[0]].tg[0]));
+   used=new Set(plan.map(p=>all[p[0]].tg[0]));
    const listed=new Set(rows.map(r=>r.c[3])),others=[];
    const T0=(jd(times[0])-2451545)/36525;
-   for(const tg of TARGETS){const[name,type,ra,dec,maj]=tg;if(listed.has(name))continue;
+   for(const tg of TARGETS){const[name,type,ra,dec,maj]=tg;if(listed.has(name)||SKIP[sn].includes(name))continue;
     const pos=precess(ra,dec,T0),hi=moons.map(x=>altOf(pos[0],pos[1],site.lat,x.st));
     const up=hi.map((a,i)=>a>=minalt?i:-1).filter(i=>i>=0);if(!up.length)continue;
     const h=up.length*STEP/60,top=Math.round(Math.max(...hi)),why=[],r=res.find(x=>x.tg===tg);
@@ -205,7 +218,8 @@ function build(startStr,nights,minalt,count,flats){
     const span=up[0]===0?`until ${to}`:up[up.length-1]===times.length-1?`from ${from}`:`${from} to ${to}`;
     const fr=framing(tg,sn,site),near=up.filter(i=>moons[i].up&&moons[i].illum>50);
     const msep=near.length?Math.round(Math.min(...near.map(i=>sepOf(pos,moons[i].pos)))):999;
-    if(up.length<9)why.push(`Low: above ${minalt}° only ${span}`);
+    if(misframed(tg,sn,fr))why.push(misframed(tg,sn,fr)+" (see Framing)");
+    else if(up.length<9)why.push(`Low: above ${minalt}° only ${span}`);
     else if(!r&&(type==="LRGB"||type==="LRGB+Ha"))why.push("Broadband: waits for a darker, moonless time");
     else if(!r)why.push(msep<45?`Too close to the bright Moon (${msep}°)`:`Too little good time (above ${minalt}° ${span})`);
     else{if(r.hrs<3)why.push(`Only ${r.hrs.toFixed(1)} usable hours`);
@@ -224,6 +238,7 @@ function build(startStr,nights,minalt,count,flats){
     N.whole?"All night":N.eve>0?span(N.eve):"none",N.whole?"All night":N.morn>0?span(Math.min(N.morn,dur)):"none"]);
    if((N.ne&&!plan.some(p=>p[3]&&p[1]<N.ne))||(N.ms<N.n&&!plan.some(p=>p[3]&&p[1]>=N.ms)))notes.push("A moonless window had no suitable broadband target at this lowest altitude.");
    if(sn==="SFRO")notes.push(angles.size?`Manual flats before dusk at camera angle: ${[...angles].map(a=>a+"°").join(", ")}`:"Planned slots all use 90°: no new flats needed.");
+   for(const[a,b]of gaps(plan,N.n))notes.push(`Nothing planned ${T(N.edge(a))}-${T(N.edge(b))}: no well framed target.`+(fill?"":" Tick \"Fill empty hours\" and make the report again to fill it."));
    blocks.push({notes,rows,others});}
   report[sn]={title:site.title+" Green rows are the plan; white rows are alternates.",blocks,summary};}
  return report;}
@@ -271,7 +286,7 @@ if(typeof document!=="undefined"){
   if(nights<1){alert("The last night is before the first night.");return;}
   if(nights>92){alert("Pick 92 nights or fewer.");return;}
   $("out").textContent="Working...";$("dl").disabled=true;
-  setTimeout(()=>{try{last=build(start,nights,+$("minalt").value,+$("count").value,$("flats").checked);name=`SFRO_APRO_Targets_${start}_to_${end}.xlsx`;
+  setTimeout(()=>{try{last=build(start,nights,+$("minalt").value,+$("count").value,$("flats").checked,$("fill").checked);name=`SFRO_APRO_Targets_${start}_to_${end}.xlsx`;
    const table=(head,rows)=>`<div class="wrap"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${rows.map(r=>`<tr class="${r.plan?"plan":""}">${r.c.map((v,i)=>`<td>${esc(v)}${i===3&&r.link?` <a class="frame" target="_blank" href="${esc("index.html"+r.link)}">Frame</a>`:""}</td>`).join("")}</tr>`).join("")}</table></div>`;
    $("out").innerHTML=Object.entries(last).map(([k,s])=>`<section data-s="${k}"><h2>${esc(s.title)}</h2><h3>Moon summary</h3>`+table(SHEAD,s.summary.map(c=>({c})))+s.blocks.map(b=>b.notes.map(t=>`<p class="note"><b>${esc(t)}</b></p>`).join("")+table(HEAD,b.rows)+(b.others.length?`<details><summary>Other targets (${b.others.length}) and why they are lower</summary>${table(OHEAD,b.others)}</details>`:"")).join("")+"</section>").join("");
    $("tabs").hidden=false;show(tab);
