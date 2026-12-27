@@ -35,7 +35,7 @@
 <body>
 <div class="wrap">
 
-<h1>Framing Overlay: SFRO and APRO <small style="font-size:13px;font-weight:normal">version 2</small></h1>
+<h1>Framing Overlay: SFRO and APRO <small style="font-size:13px;font-weight:normal">version 3</small></h1>
 <div class="note">Shows both rigs' fields of view (and mosaic panels) on the sky, with the same sky angle, and lists each panel's center coordinates.</div>
 
 <div class="card">
@@ -119,8 +119,8 @@
     <div>
       <label for="conv">Angle convention</label>
       <select id="conv">
-        <option value="1" selected>Same as NINA and your 109.21 measurement (recommended)</option>
-        <option value="-1">Opposite sign (use only if the check below fails)</option>
+        <option value="-1" selected>N.I.N.A. position angle, north through east (recommended)</option>
+        <option value="1">Opposite direction, as in version 1 (use only if the check below fails)</option>
       </select>
     </div>
     <div>
@@ -146,8 +146,8 @@
 </div>
 
 <div class="grid2">
-  <div class="card sfro"><h2>SFRO panel centers</h2><div id="s_tab"></div><textarea id="s_txt" readonly></textarea><div style="margin-top:6px"><button class="alt" id="s_copy">Copy SFRO list</button></div></div>
-  <div class="card apro"><h2>APRO panel centers</h2><div id="a_tab"></div><textarea id="a_txt" readonly></textarea><div style="margin-top:6px"><button class="alt" id="a_copy">Copy APRO list</button></div></div>
+  <div class="card sfro"><h2>SFRO panel centers</h2><div id="s_tab"></div><textarea id="s_txt" readonly></textarea><div style="margin-top:6px"><button class="alt" id="s_copy">Copy SFRO list</button> <button id="s_dl">Download SFRO target</button></div></div>
+  <div class="card apro"><h2>APRO panel centers</h2><div id="a_tab"></div><textarea id="a_txt" readonly></textarea><div style="margin-top:6px"><button class="alt" id="a_copy">Copy APRO list</button> <button id="a_dl">Download APRO target</button></div></div>
 </div>
 
 <div class="card">
@@ -333,6 +333,12 @@ function update(){
   var st = tableFor(sp, "S", s), at = tableFor(ap, "A", a);
   $("s_tab").innerHTML = st.html; $("s_txt").value = st.text;
   $("a_tab").innerHTML = at.html; $("a_txt").value = at.text;
+  var tname = $("tname").value.trim() || "Target";
+  LAST = { SFRO:{ name:tname, rows:st.rows, ang:s.ang }, APRO:{ name:tname, rows:at.rows, ang:a.ang } };
+  ["SFRO","APRO"].forEach(function(site){
+    var n = LAST[site].rows.length;
+    $(site === "SFRO" ? "s_dl" : "a_dl").textContent = "Download " + site + " " + (n === 1 ? "target" : n + " targets") + ": " + tname;
+  });
 
   // summary
   function cover(r){ return { w: r.cols*r.fovW - (r.cols-1)*r.fovW*r.ov, h: r.rows*r.fovH - (r.rows-1)*r.fovH*r.ov }; }
@@ -426,6 +432,61 @@ $("a_copy").onclick = function(){ copyBox("a_txt", this); };
 ["s_same","a_a","s_a","conv","autofov","s_c","s_r","s_o","s_e","s_n","a_c","a_r","a_o","a_e","a_n","s_w","s_h","s_p","s_f","a_w","a_h","a_p","a_f","viewfov"].forEach(function(id){
   $(id).addEventListener("change", update);
 });
+/* ---------- N.I.N.A. target files, same layout as a target saved by N.I.N.A. ---------- */
+var LAST = null;
+var NINA_TARGET = '{"$id":"1","$type":"NINA.Sequencer.Container.DeepSkyObjectContainer, NINA.Sequencer","Target":{"$id":"2","$type":"NINA.Astrometry.InputTarget, NINA.Astrometry","Expanded":true,"TargetName":"vdB 158","PositionAngle":90.0,"InputCoordinates":{"$id":"3","$type":"NINA.Astrometry.InputCoordinates, NINA.Astrometry","RAHours":23,"RAMinutes":38,"RASeconds":59.75968,"NegativeDec":false,"DecDegrees":48,"DecMinutes":46,"DecSeconds":6.58793}},"ExposureInfoListExpanded":false,"ExposureInfoList":{"$id":"4","$type":"NINA.Core.Utility.AsyncObservableCollection`1[[NINA.Sequencer.Utility.ExposureInfo, NINA.Sequencer]], NINA.Core","$values":[]},"Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":"vdB 158","Conditions":{"$id":"5","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[]},"IsExpanded":true,"Items":{"$id":"6","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"7","$type":"NINA.Sequencer.SequenceItem.Utility.Annotation, NINA.Sequencer","Text":"A typical sequence that will center on a specific target and takes a specific amount of exposures for certain filters.","Parent":{"$ref":"1"},"ErrorBehavior":0,"Attempts":1},{"$id":"8","$type":"NINA.Sequencer.SequenceItem.Utility.Annotation, NINA.Sequencer","Text":"First a few steps will be executed one after another, to first center the target, bring it to the specified rotation, run an autofocus, start the guiding and then finally start the actual exposures.","Parent":{"$ref":"1"},"ErrorBehavior":0,"Attempts":1},{"$id":"9","$type":"NINA.Sequencer.SequenceItem.Utility.Annotation, NINA.Sequencer","Text":"Add or remove items based on your requirements.","Parent":{"$ref":"1"},"ErrorBehavior":0,"Attempts":1},{"$id":"10","$type":"NINA.Sequencer.SequenceItem.Platesolving.CenterAndRotate, NINA.Sequencer","PositionAngle":90.0,"Inherited":true,"Coordinates":{"$id":"11","$type":"NINA.Astrometry.InputCoordinates, NINA.Astrometry","RAHours":23,"RAMinutes":38,"RASeconds":59.75968,"NegativeDec":false,"DecDegrees":48,"DecMinutes":46,"DecSeconds":6.58793},"Parent":{"$ref":"1"},"ErrorBehavior":0,"Attempts":1},{"$id":"12","$type":"NINA.Sequencer.SequenceItem.Autofocus.RunAutofocus, NINA.Sequencer","Parent":{"$ref":"1"},"ErrorBehavior":0,"Attempts":1},{"$id":"13","$type":"NINA.Sequencer.SequenceItem.Guider.StartGuiding, NINA.Sequencer","ForceCalibration":false,"Parent":{"$ref":"1"},"ErrorBehavior":0,"Attempts":1},{"$id":"14","$type":"NINA.Sequencer.Container.SequentialContainer, NINA.Sequencer","Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":"Target Imaging Instructions","Conditions":{"$id":"15","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[]},"IsExpanded":true,"Items":{"$id":"16","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"17","$type":"NINA.Sequencer.SequenceItem.Utility.Annotation, NINA.Sequencer","Text":"The following sets will take 20 exposures for a specific filter.","Parent":{"$ref":"14"},"ErrorBehavior":0,"Attempts":1},{"$id":"18","$type":"NINA.Sequencer.SequenceItem.Utility.Annotation, NINA.Sequencer","Text":"While this set is running, the triggers above will be evaluated after each step and executed when required.","Parent":{"$ref":"14"},"ErrorBehavior":0,"Attempts":1},{"$id":"19","$type":"NINA.Sequencer.Container.SequentialContainer, NINA.Sequencer","Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":"20x300s","Conditions":{"$id":"20","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"21","$type":"NINA.Sequencer.Conditions.LoopCondition, NINA.Sequencer","CompletedIterations":0,"Iterations":20,"Parent":{"$ref":"19"}}]},"IsExpanded":true,"Items":{"$id":"22","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"23","$type":"NINA.Sequencer.SequenceItem.FilterWheel.SwitchFilter, NINA.Sequencer","Filter":null,"Parent":{"$ref":"19"},"ErrorBehavior":0,"Attempts":1},{"$id":"24","$type":"NINA.Sequencer.SequenceItem.Imaging.TakeExposure, NINA.Sequencer","ExposureTime":300.0,"Gain":-1,"Offset":-1,"Binning":{"$id":"25","$type":"NINA.Core.Model.Equipment.BinningMode, NINA.Core","X":1,"Y":1},"ImageType":"LIGHT","ExposureCount":0,"Parent":{"$ref":"19"},"ErrorBehavior":0,"Attempts":1}]},"Triggers":{"$id":"26","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"27","$type":"NINA.Sequencer.Trigger.Guider.DitherAfterExposures, NINA.Sequencer","AfterExposures":3,"Parent":{"$ref":"19"},"TriggerRunner":{"$id":"28","$type":"NINA.Sequencer.Container.SequentialContainer, NINA.Sequencer","Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":null,"Conditions":{"$id":"29","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[]},"IsExpanded":true,"Items":{"$id":"30","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"31","$type":"NINA.Sequencer.SequenceItem.Guider.Dither, NINA.Sequencer","Parent":{"$ref":"28"},"ErrorBehavior":0,"Attempts":1}]},"Triggers":{"$id":"32","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[]},"Parent":null,"ErrorBehavior":0,"Attempts":1}}]},"Parent":{"$ref":"14"},"ErrorBehavior":0,"Attempts":1},{"$id":"33","$type":"NINA.Sequencer.SequenceItem.Utility.Annotation, NINA.Sequencer","Text":"For conveniance the above 20x300s instruction set can also be added using the \\"Smart Exposure\\" instruction, which combines all of the instructions into one","Parent":{"$ref":"14"},"ErrorBehavior":0,"Attempts":1},{"$id":"34","$type":"NINA.Sequencer.SequenceItem.Imaging.SmartExposure, NINA.Sequencer","ErrorBehavior":0,"Attempts":1,"Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":"Smart Exposure","Conditions":{"$id":"35","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"36","$type":"NINA.Sequencer.Conditions.LoopCondition, NINA.Sequencer","CompletedIterations":0,"Iterations":20,"Parent":{"$ref":"34"}}]},"IsExpanded":false,"Items":{"$id":"37","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"38","$type":"NINA.Sequencer.SequenceItem.FilterWheel.SwitchFilter, NINA.Sequencer","Filter":null,"Parent":{"$ref":"34"},"ErrorBehavior":0,"Attempts":1},{"$id":"39","$type":"NINA.Sequencer.SequenceItem.Imaging.TakeExposure, NINA.Sequencer","ExposureTime":0.0,"Gain":-1,"Offset":-1,"Binning":{"$id":"40","$type":"NINA.Core.Model.Equipment.BinningMode, NINA.Core","X":1,"Y":1},"ImageType":"LIGHT","ExposureCount":0,"Parent":{"$ref":"34"},"ErrorBehavior":0,"Attempts":1}]},"Triggers":{"$id":"41","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"42","$type":"NINA.Sequencer.Trigger.Guider.DitherAfterExposures, NINA.Sequencer","AfterExposures":3,"Parent":{"$ref":"34"},"TriggerRunner":{"$id":"43","$type":"NINA.Sequencer.Container.SequentialContainer, NINA.Sequencer","Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":null,"Conditions":{"$id":"44","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[]},"IsExpanded":true,"Items":{"$id":"45","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"46","$type":"NINA.Sequencer.SequenceItem.Guider.Dither, NINA.Sequencer","Parent":{"$ref":"43"},"ErrorBehavior":0,"Attempts":1}]},"Triggers":{"$id":"47","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[]},"Parent":null,"ErrorBehavior":0,"Attempts":1}}]},"Parent":{"$ref":"14"}}]},"Triggers":{"$id":"48","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"49","$type":"NINA.Sequencer.Trigger.MeridianFlip.MeridianFlipTrigger, NINA.Sequencer","Parent":{"$ref":"14"},"TriggerRunner":{"$id":"50","$type":"NINA.Sequencer.Container.SequentialContainer, NINA.Sequencer","Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":null,"Conditions":{"$id":"51","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[]},"IsExpanded":true,"Items":{"$id":"52","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[]},"Triggers":{"$id":"53","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[]},"Parent":null,"ErrorBehavior":0,"Attempts":1}},{"$id":"54","$type":"NINA.Sequencer.Trigger.Autofocus.AutofocusAfterHFRIncreaseTrigger, NINA.Sequencer","Amount":5.0,"SampleSize":10,"TrendPerFilter":true,"Parent":{"$ref":"14"},"TriggerRunner":{"$id":"55","$type":"NINA.Sequencer.Container.SequentialContainer, NINA.Sequencer","Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":null,"Conditions":{"$id":"56","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[]},"IsExpanded":true,"Items":{"$id":"57","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"58","$type":"NINA.Sequencer.SequenceItem.Autofocus.RunAutofocus, NINA.Sequencer","Parent":{"$ref":"55"},"ErrorBehavior":0,"Attempts":1}]},"Triggers":{"$id":"59","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[]},"Parent":null,"ErrorBehavior":0,"Attempts":1}},{"$id":"60","$type":"NINA.Sequencer.Trigger.Autofocus.AutofocusAfterFilterChange, NINA.Sequencer","Parent":{"$ref":"14"},"TriggerRunner":{"$id":"61","$type":"NINA.Sequencer.Container.SequentialContainer, NINA.Sequencer","Strategy":{"$type":"NINA.Sequencer.Container.ExecutionStrategy.SequentialStrategy, NINA.Sequencer"},"Name":null,"Conditions":{"$id":"62","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Conditions.ISequenceCondition, NINA.Sequencer]], System.ObjectModel","$values":[]},"IsExpanded":true,"Items":{"$id":"63","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.SequenceItem.ISequenceItem, NINA.Sequencer]], System.ObjectModel","$values":[{"$id":"64","$type":"NINA.Sequencer.SequenceItem.Autofocus.RunAutofocus, NINA.Sequencer","Parent":{"$ref":"61"},"ErrorBehavior":0,"Attempts":1}]},"Triggers":{"$id":"65","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[]},"Parent":null,"ErrorBehavior":0,"Attempts":1}}]},"Parent":{"$ref":"1"},"ErrorBehavior":0,"Attempts":1}]},"Triggers":{"$id":"66","$type":"System.Collections.ObjectModel.ObservableCollection`1[[NINA.Sequencer.Trigger.ISequenceTrigger, NINA.Sequencer]], System.ObjectModel","$values":[]},"Parent":null,"ErrorBehavior":0,"Attempts":1}';
+function ninaCoords(c, ra, dec){
+  var r = Math.round(((ra/15) % 24 + 24) % 24 * 3600 * 100) % 8640000, d = Math.round(Math.abs(dec) * 3600 * 100);
+  c.RAHours = Math.floor(r/360000); c.RAMinutes = Math.floor(r/6000) % 60; c.RASeconds = (r % 6000)/100;
+  c.NegativeDec = dec < 0 && d > 0;
+  c.DecDegrees = (c.NegativeDec ? -1 : 1) * Math.floor(d/360000); c.DecMinutes = Math.floor(d/6000) % 60; c.DecSeconds = (d % 6000)/100;
+  if (c.DecDegrees === 0) c.DecDegrees = 0;
+}
+function ninaTarget(name, ra, dec, angle){
+  var o = JSON.parse(NINA_TARGET);
+  o.Name = name; o.Target.TargetName = name; o.Target.PositionAngle = angle;
+  ninaCoords(o.Target.InputCoordinates, ra, dec);
+  o.Items.$values.forEach(function(it){
+    if (it.$type.indexOf("CenterAndRotate") >= 0){ it.PositionAngle = angle; ninaCoords(it.Coordinates, ra, dec); }
+  });
+  return JSON.stringify(o, null, 2);
+}
+var CRC=(()=>{var t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function zip(files){var enc=new TextEncoder(),parts=[],central=[];let off=0,csize=0;
+ var rec=(n,fields)=>{var a=new Uint8Array(n),v=new DataView(a.buffer);let p=0;for(const[s,x]of fields){s===2?v.setUint16(p,x,true):v.setUint32(p,x,true);p+=s;}return a;};
+ for(const[name,text]of files){var nm=enc.encode(name),data=enc.encode(text);let c=0xffffffff;for(var b of data)c=CRC[(c^b)&255]^(c>>>8);c=(c^0xffffffff)>>>0;
+  var h=rec(30,[[4,0x04034b50],[2,20],[2,0],[2,0],[2,0],[2,33],[4,c],[4,data.length],[4,data.length],[2,nm.length],[2,0]]);
+  var e=rec(46,[[4,0x02014b50],[2,20],[2,20],[2,0],[2,0],[2,0],[2,33],[4,c],[4,data.length],[4,data.length],[2,nm.length],[2,0],[2,0],[2,0],[2,0],[4,0],[4,off]]);
+  parts.push(h,nm,data);central.push(e,nm);off+=30+nm.length+data.length;csize+=46+nm.length;}
+ var end=rec(22,[[4,0x06054b50],[2,0],[2,0],[2,files.length],[2,files.length],[4,csize],[4,off],[2,0]]);
+ var all=[...parts,...central,end],res=new Uint8Array(all.reduce((s,a)=>s+a.length,0));let p=0;for(var a of all){res.set(a,p);p+=a.length;}return res;}
+
+function downloadTargets(site){
+  if (!LAST) return;
+  var d = LAST[site], base = site + " " + d.name.replace(/[\\\/:*?"<>|]/g, "-");
+  var files = d.rows.map(function(r, i){
+    var panel = d.rows.length > 1 ? " P" + (i+1) : "";
+    return [base + panel + ".json", ninaTarget(d.name + panel, r.rad, r.decd, Math.round(d.ang*100)/100)];
+  });
+  var one = files.length === 1;
+  var blob = one ? new Blob([files[0][1]], {type:"application/json"}) : new Blob([zip(files)], {type:"application/zip"});
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = one ? files[0][0] : base + " mosaic.zip";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$("s_dl").onclick = function(){ downloadTargets("SFRO"); };
+$("a_dl").onclick = function(){ downloadTargets("APRO"); };
+
+/* ---------- opened from the planner's Frame link ---------- */
+(function(){
+  var q = new URLSearchParams(location.search);
+  if (!q.get("ra") || !q.get("dec")) return;
+  $("tname").value = q.get("n") || "Target";
+  $("tra").value = fmtRA(parseFloat(q.get("ra"))); $("tdec").value = fmtDec(parseFloat(q.get("dec")));
+  var p = q.get("site") === "APRO" ? "a" : "s";
+  $(p+"_c").value = q.get("c") || 1; $(p+"_r").value = q.get("r") || 1;
+  if (p === "s" && q.get("a")){ $("s_same").checked = false; $("s_a").value = q.get("a"); }
+})();
 window.__fo = { parseRA:parseRA, parseDec:parseDec, fmtRA:fmtRA, fmtDec:fmtDec, axes:axes, panels:panels, inverseTan:inverseTan, rigFromDom:rigFromDom };
 update();
 })();
