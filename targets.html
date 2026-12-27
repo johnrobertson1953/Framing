@@ -14,13 +14,16 @@ td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
 th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
 .note{margin:4px 0}a.frame{display:inline-block;border:1px solid #1f3864;border-radius:5px;padding:2px 8px;margin-left:6px;color:#1f3864;text-decoration:none}summary{cursor:pointer;margin:6px 0;font-weight:bold}#tabs button{background:#d5d9e4;color:#111}#tabs button.on{background:#1f3864;color:#fff}
 </style></head><body>
-<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 7</small></h1>
+<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 8</small></h1>
 <label>First night <input type="date" id="start"></label>
 <label>Last night <input type="date" id="end"></label>
 <label>Lowest altitude <select id="minalt"><option>25</option><option selected>30</option></select></label>
 <label>Targets listed per night <select id="count"><option>10</option><option selected>15</option><option>20</option></select></label>
 <label><input type="checkbox" id="flats"> Sky flats on (night ends at nautical dawn)</label>
 <label><input type="checkbox" id="fill"> Fill empty hours with less ideal framing (marked &quot;filler&quot;)</label>
+<div><b>Object size to list (long side, arcminutes)</b></div>
+<label>SFRO smallest <input type="number" id="smin" value="20" min="1" max="300" inputmode="numeric" style="width:64px"></label><label>largest <input type="number" id="smax" value="100" min="1" max="300" inputmode="numeric" style="width:64px"></label><br>
+<label>APRO smallest <input type="number" id="amin" value="8" min="1" max="300" inputmode="numeric" style="width:64px"></label><label>largest <input type="number" id="amax" value="25" min="1" max="300" inputmode="numeric" style="width:64px"></label>
 <div><button id="make">Make report</button><button id="dl" disabled>Download Excel</button></div>
 <div id="tabs" hidden><button data-s="SFRO">SFRO</button><button data-s="APRO">APRO</button></div>
 <div id="out"></div>
@@ -96,7 +99,7 @@ function framing(tg,sn,site){
 
 const SKIP={SFRO:[],APRO:["vdB 158"]}; /* targets never offered at a site */
 /* only well framed single-frame targets are offered: long side in arcminutes */
-const SIZE={SFRO:[20,100],APRO:[8,23]};
+const SIZE={SFRO:[20,100],APRO:[8,25]}; /* defaults; the boxes on the page change these */
 const misframed=(tg,sn,fr)=>tg[4]<SIZE[sn][0]?"Too small to frame well here":(tg[4]>SIZE[sn][1]||fr.n>1)?"Too big for one frame here":"";
 function analyse(sn,site,times,moons,minalt,used){const res=[];
  const T=(jd(times[0])-2451545)/36525;
@@ -240,7 +243,7 @@ function build(startStr,nights,minalt,count,flats,fill){
    if(sn==="SFRO")notes.push(angles.size?`Manual flats before dusk at camera angle: ${[...angles].map(a=>a+"°").join(", ")}`:"Planned slots all use 90°: no new flats needed.");
    for(const[a,b]of gaps(plan,N.n))notes.push(`Nothing planned ${T(N.edge(a))}-${T(N.edge(b))}: no well framed target.`+(fill?"":" Tick \"Fill empty hours\" and make the report again to fill it."));
    blocks.push({notes,rows,others});}
-  report[sn]={title:site.title+" Green rows are the plan; white rows are alternates.",blocks,summary};}
+  report[sn]={title:site.title+` Size listed: ${SIZE[sn][0]}' to ${SIZE[sn][1]}'. Green rows are the plan; white rows are alternates.`,blocks,summary};}
  return report;}
 
 /* ---- Excel writer (no outside libraries) ---- */
@@ -281,7 +284,13 @@ if(typeof document!=="undefined"){
  const show=s=>{tab=s;document.querySelectorAll("#out section").forEach(x=>x.hidden=x.dataset.s!==s);
   document.querySelectorAll("#tabs button").forEach(x=>x.className=x.dataset.s===s?"on":"");};
  document.querySelectorAll("#tabs button").forEach(x=>x.onclick=()=>show(x.dataset.s));
- $("make").onclick=()=>{const start=$("start").value,end=$("end").value;if(!start||!end){alert("Pick the first and last night.");return;}
+ const BOXES=["smin","smax","amin","amax"];
+ try{const kept=JSON.parse(localStorage.getItem("plannerSizes")||"null");if(kept)BOXES.forEach(id=>{if(kept[id]>0)$(id).value=kept[id];});}catch(e){}
+ $("make").onclick=()=>{
+  const v={};BOXES.forEach(id=>v[id]=parseFloat($(id).value));
+  if(!(v.smin>0&&v.amin>0&&v.smax>=v.smin&&v.amax>=v.amin)){alert("Check the size boxes: each needs a number, and largest cannot be less than smallest.");return;}
+  SIZE.SFRO=[v.smin,v.smax];SIZE.APRO=[v.amin,v.amax];
+  try{localStorage.setItem("plannerSizes",JSON.stringify(v));}catch(e){}const start=$("start").value,end=$("end").value;if(!start||!end){alert("Pick the first and last night.");return;}
   const nights=Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
   if(nights<1){alert("The last night is before the first night.");return;}
   if(nights>92){alert("Pick 92 nights or fewer.");return;}

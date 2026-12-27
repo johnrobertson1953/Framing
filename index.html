@@ -35,7 +35,7 @@
 <body>
 <div class="wrap">
 
-<h1>Framing Overlay: SFRO and APRO <small style="font-size:13px;font-weight:normal">version 3</small></h1>
+<h1>Framing Overlay: SFRO and APRO <small style="font-size:13px;font-weight:normal">version 4</small></h1>
 <div class="note">Shows both rigs' fields of view (and mosaic panels) on the sky, with the same sky angle, and lists each panel's center coordinates.</div>
 
 <div class="card">
@@ -274,9 +274,9 @@ function drawScene(state){
     }
   }
   function poly(p, color, tag){
-    ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.fillStyle = color + "22";
+    ctx.lineWidth = 3; ctx.strokeStyle = color;
     var pts = p.corners.map(function(c){ return toPx(c[0], c[1], state.viewFov); });
-    ctx.beginPath(); pts.forEach(function(q,i){ i ? ctx.lineTo(q[0],q[1]) : ctx.moveTo(q[0],q[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); pts.forEach(function(q,i){ i ? ctx.lineTo(q[0],q[1]) : ctx.moveTo(q[0],q[1]); }); ctx.closePath(); ctx.stroke(); /* outline only, so the target shows */
     var c = toPx(p.xi, p.eta, state.viewFov);
     ctx.fillStyle = color; ctx.font = "bold 22px system-ui,Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.shadowColor = "#000"; ctx.shadowBlur = 5; ctx.fillText(tag+p.idx, c[0], c[1]); ctx.shadowBlur = 0;
