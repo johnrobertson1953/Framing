@@ -14,7 +14,7 @@ td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
 th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
 .note{margin:4px 0}a.frame{display:inline-block;border:1px solid #1f3864;border-radius:5px;padding:2px 8px;margin-left:6px;color:#1f3864;text-decoration:none}summary{cursor:pointer;margin:6px 0;font-weight:bold}#tabs button{background:#d5d9e4;color:#111}#tabs button.on{background:#1f3864;color:#fff}
 </style></head><body>
-<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 6</small></h1>
+<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 7</small></h1>
 <label>First night <input type="date" id="start"></label>
 <label>Last night <input type="date" id="end"></label>
 <label>Lowest altitude <select id="minalt"><option>25</option><option selected>30</option></select></label>
@@ -96,7 +96,7 @@ function framing(tg,sn,site){
 
 const SKIP={SFRO:[],APRO:["vdB 158"]}; /* targets never offered at a site */
 /* only well framed single-frame targets are offered: long side in arcminutes */
-const SIZE={SFRO:[30,100],APRO:[8,23]};
+const SIZE={SFRO:[20,100],APRO:[8,23]};
 const misframed=(tg,sn,fr)=>tg[4]<SIZE[sn][0]?"Too small to frame well here":(tg[4]>SIZE[sn][1]||fr.n>1)?"Too big for one frame here":"";
 function analyse(sn,site,times,moons,minalt,used){const res=[];
  const T=(jd(times[0])-2451545)/36525;
