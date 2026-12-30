@@ -14,7 +14,7 @@ td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
 th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
 .note{margin:4px 0}a.frame{display:inline-block;border:1px solid #1f3864;border-radius:5px;padding:2px 8px;margin-left:6px;color:#1f3864;text-decoration:none}summary{cursor:pointer;margin:6px 0;font-weight:bold}#tabs button{background:#d5d9e4;color:#111}#tabs button.on{background:#1f3864;color:#fff}
 </style></head><body>
-<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 8</small></h1>
+<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 9</small></h1>
 <label>First night <input type="date" id="start"></label>
 <label>Last night <input type="date" id="end"></label>
 <label>Lowest altitude <select id="minalt"><option>25</option><option selected>30</option></select></label>
@@ -175,9 +175,18 @@ const hms=ra=>{let s=Math.round(ra/15*3600)%86400;const p=v=>String(v).padStart(
 const dms=d=>{const s=Math.round(Math.abs(d)*3600),p=v=>String(v).padStart(2,"0");return `${d<0?"-":"+"}${p(s/3600|0)}° ${p((s%3600)/60|0)}' ${p(s%60)}"`;};
 const FRAMING="https://johnrobertson1953.github.io/Framing/";
 function frameQuery(tg,sn,f){const big=f.n>6;return `?n=${encodeURIComponent(tg[0])}&ra=${tg[2]}&dec=${tg[3]}&site=${sn}&c=${big?1:f.nx}&r=${big?1:f.ny}`+(sn==="SFRO"?`&a=${f.angle}`:"");}
-const HEAD=["Night of","Order","Plan time","Target","Type","Filters","Usable from","to","Usable hours","Highest alt °","Closest to Moon °","Meridian (flip)","Panels (across x up)","SFRO camera angle","Nights for 20 h per panel","Shot before","RA (J2000)","Dec (J2000)"];
-const OHEAD=["Night of","Order","Hours up","Target","Type","Why it is lower"];
-const WIDTHS=[10,9,13,38,12,18,14,8,15,16,21,17,28,24,27,13,14,14];
+/* archive folder: fixed per target. Month = when it crosses the meridian around midnight */
+const SEASON=["1-Winter","1-Winter","2-Spring","2-Spring","2-Spring","3-Summer","3-Summer","3-Summer","4-Fall","4-Fall","4-Fall","1-Winter"];
+function midMonth(ra){const want=norm(ra+180);let best=999,mon=0;
+ for(let d=0;d<365;d++){const t=Date.UTC(2027,0,1+d,6),x=Math.abs(norm(sunMoon(t).sun[0]-want+180)-180);if(x<best){best=x;mon=new Date(t).getUTCMonth();}}
+ return mon;}
+function shortName(n){let m=n.match(/^Sh2-\d+/);if(m)return m[0];
+ m=n.match(/^(NGC|IC|M|vdB|LDN|Abell|HFG|Barnard) (\d+)/);if(m)return m[1]+m[2];
+ return n.replace(/[^A-Za-z0-9-]/g,"");}
+function folderOf(tg){const m=midMonth(tg[2]);return `${SEASON[m]}\\${String(m+1).padStart(2,"0")}-${shortName(tg[0])}`;}
+const HEAD=["Night of","Order","Plan time","Target","Folder","Type","Filters","Usable from","to","Usable hours","Highest alt °","Closest to Moon °","Meridian (flip)","Panels (across x up)","SFRO camera angle","Nights for 20 h per panel","Shot before","RA (J2000)","Dec (J2000)"];
+const OHEAD=["Night of","Order","Hours up","Target","Folder","Type","Why it is lower"];
+const WIDTHS=[10,9,13,38,24,12,18,14,8,15,16,21,17,28,24,27,13,14,14];
 
 /* stretches of 60 minutes or more with nothing planned */
 function gaps(plan,n){const out=[];let at=0;for(const[,a,b]of plan.concat([[0,n,n]])){if(a-at>=6)out.push([at,a]);at=Math.max(at,b+1);}return out;}
@@ -204,7 +213,7 @@ function build(startStr,nights,minalt,count,flats,fill){
     if(type==="LRGB")filt="L R G B";else if(type==="LRGB+Ha")filt="L R G B + H";else if(type==="LRGB+SHO"&&allDark)filt="S H O + L R G B";
     const f=r.fr;let panels=f.n===1?"1":`${f.nx} x ${f.ny}`;if(f.n>6)panels+=" (over 6: shoot best part)";
     let angle="";if(sn==="SFRO"){angle=`${f.angle}°`;if(f.angle!==90){angle+=" (new flats)";if(slot)angles.add(f.angle);}}
-    rows.push({plan:!!slot,link:frameQuery(r.tg,sn,f),c:[`${mm}/${dd}`,label,slot?`${T(N.edge(a))}-${T(N.edge(b+1))}`:"",name,type,filt,
+    rows.push({plan:!!slot,link:frameQuery(r.tg,sn,f),c:[`${mm}/${dd}`,label,slot?`${T(N.edge(a))}-${T(N.edge(b+1))}`:"",name,folderOf(r.tg),type,filt,
      T(N.edge(r.first)),T(N.edge(r.last+1)),Math.round(r.hrs*10)/10,Math.round(Math.max(...r.alt.filter((v,i)=>r.score[i]>0))),
      minsep===999?"Moon down":Math.round(minsep),r.flip===null?"none":clock(times[r.flip],site.tz),panels,angle,Math.ceil(20/r.hrs),shot?"yes":"",hms(ra),dms(dec)]});};
    plan.forEach((p,i)=>row(p[0],p[4]&&all[p[0]].mis?`Slot ${i+1} filler`:p[3]?`Slot ${i+1} moonless`:`Slot ${i+1}`,p));
@@ -231,7 +240,7 @@ function build(startStr,nights,minalt,count,flats,fill){
      if(top<45)why.push(`Stays fairly low (highest ${top}°)`);
      if(msep<60)why.push(`Moon fairly close (${msep}°)`);
      if(!why.length)why.push("Others scored higher tonight");}
-    others.push({link:frameQuery(tg,sn,fr),rank:r?res.indexOf(r):999,c:[`${mm}/${dd}`,"Other",`${Math.round(h*10)/10} h`,name,type,why.slice(0,2).join("; ")]});}
+    others.push({link:frameQuery(tg,sn,fr),rank:r?res.indexOf(r):999,c:[`${mm}/${dd}`,"Other",`${Math.round(h*10)/10} h`,name,folderOf(tg),type,why.slice(0,2).join("; ")]});}
    others.sort((a,b)=>a.rank-b.rank);
    const mid=moons[moons.length>>1];
    const when=day.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric",year:"numeric"});
@@ -255,7 +264,7 @@ function sheetXml(sh){let n=0,out="";const merges=[];
   return typeof v==="number"?`<c r="${ref}" s="${style}"><v>${v}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;}).join("")+"</row>";};
  add([sh.title],1);n++;add(["Moon summary"],1);add(SHEAD,2);sh.summary.forEach(r=>add(r,0));
  for(const b of sh.blocks){n++;b.notes.forEach(t=>add([t],1));add(HEAD,2);b.rows.forEach(r=>add(r.c,r.plan?3:0,r.link));
-  if(b.others.length){add(["Other targets, not in the list above"],1);const wide=(c,st,link)=>{add(c.concat(["","","","",""]),st,link);merges.push(`F${n}:K${n}`);};wide(OHEAD,2);b.others.forEach(r=>wide(r.c,0,r.link));}}
+  if(b.others.length){add(["Other targets, not in the list above"],1);const wide=(c,st,link)=>{add(c.concat(["","","","",""]),st,link);merges.push(`G${n}:L${n}`);};wide(OHEAD,2);b.others.forEach(r=>wide(r.c,0,r.link));}}
  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${WIDTHS.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${out}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:""}<pageSetup orientation="landscape"/></worksheet>`;}
 const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 function zip(files){const enc=new TextEncoder(),parts=[],central=[];let off=0,csize=0;
