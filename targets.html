@@ -3,10 +3,10 @@
 <title>SFRO / APRO Target Planner</title>
 <style>
 body{font:16px -apple-system,Segoe UI,Arial,sans-serif;margin:14px;color:#111;background:#fff}
-h1{font-size:21px}h2{font-size:18px;margin:22px 0 4px}
-label{display:inline-block;margin:0 16px 10px 0}
-input,select,button{font-size:16px;padding:7px}
-button{background:#1f3864;color:#fff;border:0;border-radius:6px;padding:11px 18px;margin:0 8px 8px 0}
+h1{font-size:19px;margin:0 0 6px}h2{font-size:15px;margin:6px 0 4px}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:6px}.bar input[type=number]{width:52px}
+label{display:inline-block;margin:0}
+input,select,button{font-size:16px;padding:4px}
+button{background:#1f3864;color:#fff;border:0;border-radius:6px;padding:7px 14px;margin:0 6px 4px 0}
 button:disabled{background:#999}
 .wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;font-size:13px;white-space:nowrap}
@@ -14,17 +14,9 @@ td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
 th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
 .note{margin:4px 0}a.frame{display:inline-block;border:1px solid #1f3864;border-radius:5px;padding:2px 8px;margin-left:6px;color:#1f3864;text-decoration:none}summary{cursor:pointer;margin:6px 0;font-weight:bold}#tabs button{background:#d5d9e4;color:#111}#tabs button.on{background:#1f3864;color:#fff}
 </style></head><body>
-<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 9</small></h1>
-<label>First night <input type="date" id="start"></label>
-<label>Last night <input type="date" id="end"></label>
-<label>Lowest altitude <select id="minalt"><option>25</option><option selected>30</option></select></label>
-<label>Targets listed per night <select id="count"><option>10</option><option selected>15</option><option>20</option></select></label>
-<label><input type="checkbox" id="flats"> Sky flats on (night ends at nautical dawn)</label>
-<label><input type="checkbox" id="fill"> Fill empty hours with less ideal framing (marked &quot;filler&quot;)</label>
-<div><b>Object size to list (long side, arcminutes)</b></div>
-<label>SFRO smallest <input type="number" id="smin" value="20" min="1" max="300" inputmode="numeric" style="width:64px"></label><label>largest <input type="number" id="smax" value="100" min="1" max="300" inputmode="numeric" style="width:64px"></label><br>
-<label>APRO smallest <input type="number" id="amin" value="8" min="1" max="300" inputmode="numeric" style="width:64px"></label><label>largest <input type="number" id="amax" value="25" min="1" max="300" inputmode="numeric" style="width:64px"></label>
-<div><button id="make">Make report</button><button id="dl" disabled>Download Excel</button></div>
+<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 10</small></h1>
+<div class="bar"><label>First night <input type="date" id="start"></label><label>Last night <input type="date" id="end"></label><label>Min alt° <select id="minalt"><option>25</option><option selected>30</option></select></label><label>Per night <select id="count"><option>10</option><option selected>15</option><option>20</option></select></label><label><input type="checkbox" id="flats"> Sky flats</label><label><input type="checkbox" id="fill"> Fill empty hours</label></div>
+<div class="bar"><span><b>Size ′</b></span><label>SFRO <input type="number" id="smin" value="20" min="1" max="300" inputmode="numeric">–<input type="number" id="smax" value="100" min="1" max="300" inputmode="numeric"></label><label>APRO <input type="number" id="amin" value="8" min="1" max="300" inputmode="numeric">–<input type="number" id="amax" value="25" min="1" max="300" inputmode="numeric"></label><button id="make">Make report</button><button id="dl" disabled>Download Excel</button></div>
 <div id="tabs" hidden><button data-s="SFRO">SFRO</button><button data-s="APRO">APRO</button></div>
 <div id="out"></div>
 <script>
@@ -306,7 +298,7 @@ if(typeof document!=="undefined"){
   $("out").textContent="Working...";$("dl").disabled=true;
   setTimeout(()=>{try{last=build(start,nights,+$("minalt").value,+$("count").value,$("flats").checked,$("fill").checked);name=`SFRO_APRO_Targets_${start}_to_${end}.xlsx`;
    const table=(head,rows)=>`<div class="wrap"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${rows.map(r=>`<tr class="${r.plan?"plan":""}">${r.c.map((v,i)=>`<td>${esc(v)}${i===3&&r.link?` <a class="frame" target="_blank" href="${esc("index.html"+r.link)}">Frame</a>`:""}</td>`).join("")}</tr>`).join("")}</table></div>`;
-   $("out").innerHTML=Object.entries(last).map(([k,s])=>`<section data-s="${k}"><h2>${esc(s.title)}</h2><h3>Moon summary</h3>`+table(SHEAD,s.summary.map(c=>({c})))+s.blocks.map(b=>b.notes.map(t=>`<p class="note"><b>${esc(t)}</b></p>`).join("")+table(HEAD,b.rows)+(b.others.length?`<details><summary>Other targets (${b.others.length}) and why they are lower</summary>${table(OHEAD,b.others)}</details>`:"")).join("")+"</section>").join("");
+   $("out").innerHTML=Object.entries(last).map(([k,s])=>`<section data-s="${k}"><h2>${esc(s.title)}</h2>`+table(SHEAD,s.summary.map(c=>({c})))+s.blocks.map(b=>`<p class="note"><b>${b.notes.map(esc).join(" · ")}</b></p>`+table(HEAD,b.rows)+(b.others.length?`<details><summary>Other targets (${b.others.length}) and why they are lower</summary>${table(OHEAD,b.others)}</details>`:"")).join("")+"</section>").join("");
    $("tabs").hidden=false;show(tab);
    $("dl").disabled=false;}catch(e){$("out").textContent="Something went wrong: "+e.message;}},30);};
  $("dl").onclick=()=>{const a=document.createElement("a");
