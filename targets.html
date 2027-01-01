@@ -14,7 +14,7 @@ td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}
 th{background:#1f3864;color:#fff}tr.plan td{background:#e2efda}
 .note{margin:4px 0}a.frame{display:inline-block;border:1px solid #1f3864;border-radius:5px;padding:2px 8px;margin-left:6px;color:#1f3864;text-decoration:none}summary{cursor:pointer;margin:6px 0;font-weight:bold}#tabs button{background:#d5d9e4;color:#111}#tabs button.on{background:#1f3864;color:#fff}
 </style></head><body>
-<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 10</small></h1>
+<h1>SFRO / APRO Target Planner <small style="font-size:13px;font-weight:normal">version 11</small></h1>
 <div class="bar"><label>First night <input type="date" id="start"></label><label>Last night <input type="date" id="end"></label><label>Min alt° <select id="minalt"><option>25</option><option selected>30</option></select></label><label>Per night <select id="count"><option>10</option><option selected>15</option><option>20</option></select></label><label><input type="checkbox" id="flats"> Sky flats</label><label><input type="checkbox" id="fill"> Fill empty hours</label></div>
 <div class="bar"><span><b>Size ′</b></span><label>SFRO <input type="number" id="smin" value="20" min="1" max="300" inputmode="numeric">–<input type="number" id="smax" value="100" min="1" max="300" inputmode="numeric"></label><label>APRO <input type="number" id="amin" value="8" min="1" max="300" inputmode="numeric">–<input type="number" id="amax" value="25" min="1" max="300" inputmode="numeric"></label><button id="make">Make report</button><button id="dl" disabled>Download Excel</button></div>
 <div id="tabs" hidden><button data-s="SFRO">SFRO</button><button data-s="APRO">APRO</button></div>
@@ -177,8 +177,8 @@ function shortName(n){let m=n.match(/^Sh2-\d+/);if(m)return m[0];
  return n.replace(/[^A-Za-z0-9-]/g,"");}
 function folderOf(tg){const m=midMonth(tg[2]);return `${SEASON[m]}\\${String(m+1).padStart(2,"0")}-${shortName(tg[0])}`;}
 const HEAD=["Night of","Order","Plan time","Target","Folder","Type","Filters","Usable from","to","Usable hours","Highest alt °","Closest to Moon °","Meridian (flip)","Panels (across x up)","SFRO camera angle","Nights for 20 h per panel","Shot before","RA (J2000)","Dec (J2000)"];
-const OHEAD=["Night of","Order","Hours up","Target","Folder","Type","Why it is lower"];
-const WIDTHS=[10,9,13,38,24,12,18,14,8,15,16,21,17,28,24,27,13,14,14];
+const OHEAD=HEAD.concat("Why it is lower");
+const WIDTHS=[10,9,13,38,24,12,18,14,8,15,16,21,17,28,24,27,13,14,14,50];
 
 /* stretches of 60 minutes or more with nothing planned */
 function gaps(plan,n){const out=[];let at=0;for(const[,a,b]of plan.concat([[0,n,n]])){if(a-at>=6)out.push([at,a]);at=Math.max(at,b+1);}return out;}
@@ -197,17 +197,23 @@ function build(startStr,nights,minalt,count,flats,fill){
     plan.sort((a,b)=>a[1]-b[1]);}
    const planned=new Set([...plan.map(p=>p[0]),...alts]),T=t=>clock(t,site.tz);
    const rows=[],angles=new Set();
-   const row=(ri,label,slot)=>{const r=all[ri],[name,type,ra,dec, , , , ,shot]=r.tg;
-    const a=slot?slot[1]:r.first,b=slot?slot[2]:r.last;
-    let allDark=true,minsep=999;
+   const flipAt=pos=>{let flip=null,prev=null;
+    times.forEach((t,i)=>{const ha=norm(moons[i].st-pos[0]+180)-180;
+     if(prev!==null&&prev<0&&ha>=0&&ha-prev<90)flip=i;prev=ha;});return flip;};
+   /* the 19 columns, used by the top list and by Other targets. r is missing when there is under 1 usable hour */
+   const cells=(tg,r,label,slot,f,top,flip)=>{const[name,type,ra,dec, , , , ,shot]=tg;
+    const a=slot?slot[1]:r?r.first:0,b=slot?slot[2]:r?r.last:-1;
+    let allDark=b>=a,minsep=999;
     for(let i=a;i<=b;i++){if(!r.dark[i])allDark=false;if(moons[i].up)minsep=Math.min(minsep,r.sep[i]);}
     let filt="S H O";
     if(type==="LRGB")filt="L R G B";else if(type==="LRGB+Ha")filt="L R G B + H";else if(type==="LRGB+SHO"&&allDark)filt="S H O + L R G B";
-    const f=r.fr;let panels=f.n===1?"1":`${f.nx} x ${f.ny}`;if(f.n>6)panels+=" (over 6: shoot best part)";
+    let panels=f.n===1?"1":`${f.nx} x ${f.ny}`;if(f.n>6)panels+=" (over 6: shoot best part)";
     let angle="";if(sn==="SFRO"){angle=`${f.angle}°`;if(f.angle!==90){angle+=" (new flats)";if(slot)angles.add(f.angle);}}
-    rows.push({plan:!!slot,link:frameQuery(r.tg,sn,f),c:[`${mm}/${dd}`,label,slot?`${T(N.edge(a))}-${T(N.edge(b+1))}`:"",name,folderOf(r.tg),type,filt,
-     T(N.edge(r.first)),T(N.edge(r.last+1)),Math.round(r.hrs*10)/10,Math.round(Math.max(...r.alt.filter((v,i)=>r.score[i]>0))),
-     minsep===999?"Moon down":Math.round(minsep),r.flip===null?"none":clock(times[r.flip],site.tz),panels,angle,Math.ceil(20/r.hrs),shot?"yes":"",hms(ra),dms(dec)]});};
+    return [`${mm}/${dd}`,label,slot?`${T(N.edge(a))}-${T(N.edge(b+1))}`:"",name,folderOf(tg),type,filt,
+     r?T(N.edge(r.first)):"",r?T(N.edge(r.last+1)):"",r?Math.round(r.hrs*10)/10:"",top,
+     !r?"":minsep===999?"Moon down":Math.round(minsep),flip===null?"none":clock(times[flip],site.tz),panels,angle,r?Math.ceil(20/r.hrs):"",shot?"yes":"",hms(ra),dms(dec)];};
+   const row=(ri,label,slot)=>{const r=all[ri];
+    rows.push({plan:!!slot,link:frameQuery(r.tg,sn,r.fr),c:cells(r.tg,r,label,slot,r.fr,Math.round(Math.max(...r.alt.filter((v,i)=>r.score[i]>0))),r.flip)});};
    plan.forEach((p,i)=>row(p[0],p[4]&&all[p[0]].mis?`Slot ${i+1} filler`:p[3]?`Slot ${i+1} moonless`:`Slot ${i+1}`,p));
    alts.forEach(i=>row(i,"LRGB alt",null));
    let alt=1;for(let i=0;i<res.length&&rows.length<count;i++)if(!planned.has(i))row(i,`Alt ${alt++}`,null);
@@ -217,7 +223,7 @@ function build(startStr,nights,minalt,count,flats,fill){
    for(const tg of TARGETS){const[name,type,ra,dec,maj]=tg;if(listed.has(name)||SKIP[sn].includes(name))continue;
     const pos=precess(ra,dec,T0),hi=moons.map(x=>altOf(pos[0],pos[1],site.lat,x.st));
     const up=hi.map((a,i)=>a>=minalt?i:-1).filter(i=>i>=0);if(!up.length)continue;
-    const h=up.length*STEP/60,top=Math.round(Math.max(...hi)),why=[],r=res.find(x=>x.tg===tg);
+    const top=Math.round(Math.max(...hi)),why=[],r=res.find(x=>x.tg===tg);
     const from=clock(times[up[0]],site.tz),to=clock(times[up[up.length-1]]+STEP*60000,site.tz);
     const span=up[0]===0?`until ${to}`:up[up.length-1]===times.length-1?`from ${from}`:`${from} to ${to}`;
     const fr=framing(tg,sn,site),near=up.filter(i=>moons[i].up&&moons[i].illum>50);
@@ -232,7 +238,8 @@ function build(startStr,nights,minalt,count,flats,fill){
      if(top<45)why.push(`Stays fairly low (highest ${top}°)`);
      if(msep<60)why.push(`Moon fairly close (${msep}°)`);
      if(!why.length)why.push("Others scored higher tonight");}
-    others.push({link:frameQuery(tg,sn,fr),rank:r?res.indexOf(r):999,c:[`${mm}/${dd}`,"Other",`${Math.round(h*10)/10} h`,name,folderOf(tg),type,why.slice(0,2).join("; ")]});}
+    const u=every.find(x=>x.tg===tg),best=u?Math.round(Math.max(...u.alt.filter((v,i)=>u.score[i]>0))):top;
+    others.push({link:frameQuery(tg,sn,fr),rank:r?res.indexOf(r):999,c:cells(tg,u,"Other",null,fr,best,u?u.flip:flipAt(pos)).concat(why.slice(0,2).join("; "))});}
    others.sort((a,b)=>a.rank-b.rank);
    const mid=moons[moons.length>>1];
    const when=day.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric",year:"numeric"});
@@ -250,13 +257,13 @@ function build(startStr,nights,minalt,count,flats,fill){
 /* ---- Excel writer (no outside libraries) ---- */
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const colName=i=>String.fromCharCode(65+i);
-function sheetXml(sh){let n=0,out="";const merges=[];
+function sheetXml(sh){let n=0,out="";const merges=[];/* no merged cells now */
  const add=(cells,style,link)=>{n++;out+=`<row r="${n}">`+cells.map((v,i)=>{const ref=colName(i)+n;
   if(i===3&&link)return `<c r="${ref}" s="${style}" t="str"><f>${esc(`HYPERLINK("${FRAMING+link}","${String(v).replace(/"/g,'""')}")`)}</f><v>${esc(v)}</v></c>`;
   return typeof v==="number"?`<c r="${ref}" s="${style}"><v>${v}</v></c>`:`<c r="${ref}" s="${style}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;}).join("")+"</row>";};
  add([sh.title],1);n++;add(["Moon summary"],1);add(SHEAD,2);sh.summary.forEach(r=>add(r,0));
  for(const b of sh.blocks){n++;b.notes.forEach(t=>add([t],1));add(HEAD,2);b.rows.forEach(r=>add(r.c,r.plan?3:0,r.link));
-  if(b.others.length){add(["Other targets, not in the list above"],1);const wide=(c,st,link)=>{add(c.concat(["","","","",""]),st,link);merges.push(`G${n}:L${n}`);};wide(OHEAD,2);b.others.forEach(r=>wide(r.c,0,r.link));}}
+  if(b.others.length){add(["Other targets, not in the list above"],1);add(OHEAD,2);b.others.forEach(r=>add(r.c,0,r.link));}}
  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${WIDTHS.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${out}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:""}<pageSetup orientation="landscape"/></worksheet>`;}
 const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 function zip(files){const enc=new TextEncoder(),parts=[],central=[];let off=0,csize=0;
